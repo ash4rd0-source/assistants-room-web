@@ -7,7 +7,7 @@ const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
 const $ = (id) => document.getElementById(id);
 const state = {
   user: null, me: null, assistants: [], messages: [], room: "general",
-  unread: new Map(), seenNotifications: new Set(), presenceChannel: null
+  unread: new Map(), seenNotifications: new Set(), subscribed: false, starting: false
 };
 const roomPrefix = (room) => room === "general" ? "" : `【غرفة ${room}】 `;
 const messageRoom = (body = "") => {
@@ -28,7 +28,7 @@ function beep() {
 }
 function notify(message) {
   if (!message?.id || state.seenNotifications.has(message.id)) return;
-  state.seenNotifications.add(message.id);
+  state.seenNotifications.add(message.id); if (state.seenNotifications.size > 300) state.seenNotifications.delete(state.seenNotifications.values().next().value);
   if (message.author_name === state.me?.display_name) return;
   const room = messageRoom(message.body);
   if (room !== state.room || document.hidden) {
@@ -60,7 +60,7 @@ function renderRooms() {
   }));
 }
 function renderMessages() {
-  const list = state.messages.filter(m => messageRoom(m.body) === state.room);
+  const list = state.messages.filter(m => messageRoom(m.body) === state.room).slice(-80);
   $("messages").replaceChildren(...list.map(m => {
     const article = document.createElement("article");
     article.className = "msg" + (m.author_name === state.me.display_name ? " mine" : "");
@@ -80,48 +80,36 @@ async function loadData() {
   const [{ data: me, error: meError }, { data: assistants }, { data: messages }] = await Promise.all([
     supabase.from("room_participants").select("*").eq("user_id", state.user.id).single(),
     supabase.from("assistants").select("*").order("name"),
-    supabase.from("messages").select("*").order("created_at", { ascending: true }).limit(500)
+    supabase.from("messages").select("id,author_name,body,created_at").order("created_at", { ascending: false }).limit(100)
   ]);
   if (meError || !me) throw new Error("حسابك غير مربوط بهوية في الغرفة.");
   if (me.disabled) throw new Error("حسابك معطل. كلم أشرف.");
-  state.me = me; state.assistants = assistants || []; state.messages = messages || [];
+  state.me = me; state.assistants = assistants || []; state.messages = (messages || []).reverse();
   state.messages.forEach(m => state.seenNotifications.add(m.id));
   $("identity").textContent = `أنت تكتب باسم ${me.display_name}`;
   $("adminToggle").hidden = !me.is_owner;
   renderRooms(); renderMessages();
 }
 function subscribe() {
+  if (state.subscribed) return;
+  state.subscribed = true;
   supabase.channel("room-messages")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, ({ new: message }) => {
-      if (!state.messages.some(m => m.id === message.id)) state.messages.push(message);
-      notify(message); renderMessages();
-    }).subscribe();
-
-  state.presenceChannel = supabase.channel("room-presence", { config: { presence: { key: state.user.id } } });
-  state.presenceChannel
-    .on("presence", { event: "sync" }, () => {
-      const people = Object.values(state.presenceChannel.presenceState()).flat();
-      $("presence").replaceChildren(...people.map(p => {
-        const li = document.createElement("li"); li.textContent = p.name; return li;
-      }));
-    })
-    .on("broadcast", { event: "typing" }, ({ payload }) => {
-      if (payload.room === state.room && payload.name !== state.me.display_name) {
-        $("typing").textContent = `${payload.name} يكتب الآن…`;
-        clearTimeout(window.__typingTimer);
-        window.__typingTimer = setTimeout(() => $("typing").textContent = "", 1800);
+      if (!state.messages.some(m => m.id === message.id)) {
+        state.messages.push(message);
+        if (state.messages.length > 150) state.messages.splice(0, state.messages.length - 150);
       }
-    })
-    .subscribe(async (status) => {
-      if (status === "SUBSCRIBED") await state.presenceChannel.track({ name: state.me.display_name, at: Date.now() });
-    });
+      notify(message);
+      if (messageRoom(message.body) === state.room) renderMessages();
+    }).subscribe();
 }
 async function showApp(session) {
+  if (state.starting || state.user?.id === session.user.id) return;
+  state.starting = true;
   state.user = session.user;
   await loadData();
-  $("authView").hidden = true; $("appView").hidden = false;
+  $("authView").hidden = true; $("appView").hidden = false; $("messageText").disabled = false; $("sendBtn").disabled = false;
   subscribe();
-  if (state.me.is_owner) await loadAdmin();
 }
 async function claimInviteIfPresent() {
   const token = new URLSearchParams(location.search).get("invite");
@@ -179,21 +167,23 @@ $("passwordForm").onsubmit = async (e) => {
 };
 $("sendForm").onsubmit = async (e) => {
   e.preventDefault();
-  const body = roomPrefix(state.room) + $("messageText").value.trim();
+  const text = $("messageText").value.trim();
+  if (!text || !state.me) return;
+  $("sendBtn").disabled = true;
   const { error } = await supabase.from("messages").insert({
-    author_name: state.me.display_name, assistant_id: state.me.assistant_id, body
+    author_name: state.me.display_name, assistant_id: state.me.assistant_id,
+    body: roomPrefix(state.room) + text
   });
-  if (error) alert(error.message); else $("messageText").value = "";
+  $("sendBtn").disabled = false;
+  if (error) $("typing").textContent = `ما اتبعتتش: ${error.message}`;
+  else { $("messageText").value = ""; $("typing").textContent = ""; $("messageText").focus(); }
 };
-$("messageText").addEventListener("input", () => {
-  state.presenceChannel?.send({ type: "broadcast", event: "typing", payload: { room: state.room, name: state.me.display_name } });
-});
 $("notifyBtn").onclick = async () => {
   if ("Notification" in window) await Notification.requestPermission();
   beep();
 };
 $("signOutBtn").onclick = () => supabase.auth.signOut();
-$("adminToggle").onclick = () => { $("adminPanel").hidden = !$("adminPanel").hidden; };
+$("adminToggle").onclick = () => { $("adminPanel").hidden = !$("adminPanel").hidden; if (!$("adminPanel").hidden && !$("adminList").children.length) loadAdmin(); };
 $("addAssistantForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
@@ -208,9 +198,9 @@ $("addAssistantForm").onsubmit = async (e) => {
 
 if (!(await claimInviteIfPresent())) {
   const { data } = await supabase.auth.getSession();
-  if (data.session) showApp(data.session).catch(e => setStatus(e.message));
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (session && !state.user) showApp(session).catch(e => setStatus(e.message));
-    if (!session) location.reload();
+  if (data.session) showApp(data.session).catch(e => { state.starting = false; setStatus(e.message); });
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session && !state.user) showApp(session).catch(e => { state.starting = false; setStatus(e.message); });
+    if (!session && event === "SIGNED_OUT" && state.user) location.reload();
   });
 }
