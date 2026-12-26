@@ -125,7 +125,7 @@ async function claimInviteIfPresent() {
   const { data, error } = await supabase.functions.invoke(cfg.adminFunction, {
     body: { action: "claim_invite", token, redirectTo: location.origin + location.pathname }
   });
-  if (error || !data?.action_link) { setStatus("رابط الدعوة غير صالح أو منتهي أو مستخدم."); return true; }
+  if (error || data?.error || (!data?.action_link && !data?.session)) { setStatus(data?.error || "رابط الدعوة غير صالح."); return true; }
   location.replace(data.action_link);
   return true;
 }
