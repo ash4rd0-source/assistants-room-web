@@ -46,12 +46,19 @@ function updateTitle() {
   const total = [...state.unread.values()].reduce((a, b) => a + b, 0);
   document.title = total ? `(${total}) غرفة المساعدين` : "غرفة المساعدين";
 }
+function showView(name) {
+  for (const id of ["homeView","assistantsView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
+  if (name === "admin" && state.me?.is_owner && !$("adminList").children.length) loadAdmin();
+  window.scrollTo(0, 0);
+}
 function renderRooms() {
-  $("rooms").replaceChildren(...rooms().map(room => {
+  const generalCount = state.unread.get("general") || 0;
+  $("generalBadge").hidden = !generalCount; $("generalBadge").textContent = generalCount;
+  $("rooms").replaceChildren(...rooms().filter(room => room !== "general").map(room => {
     const b = document.createElement("button"); b.type = "button";
-    b.className = room === state.room ? "active" : "";
+    b.className = "menu-item";
     const label = document.createElement("span");
-    label.textContent = room === "general" ? "الغرفة العامة" : `غرفة ${room}`;
+    label.innerHTML = ""; const bname=document.createElement("b"); bname.textContent=`غرفة ${room}`; label.append(bname);
     b.append(label);
     const count = state.unread.get(room) || 0;
     if (count) { const s = document.createElement("span"); s.className = "badge"; s.textContent = count; b.append(s); }
@@ -74,7 +81,7 @@ function renderMessages() {
 function selectRoom(room) {
   state.room = room; state.unread.delete(room);
   $("roomTitle").textContent = room === "general" ? "الغرفة العامة" : `غرفة ${room}`;
-  renderRooms(); renderMessages(); updateTitle();
+  renderRooms(); renderMessages(); updateTitle(); showView("chat");
 }
 async function loadData() {
   const [{ data: me, error: meError }, { data: assistants }, { data: messages }] = await Promise.all([
@@ -87,7 +94,7 @@ async function loadData() {
   state.me = me; state.assistants = assistants || []; state.messages = (messages || []).reverse();
   state.messages.forEach(m => state.seenNotifications.add(m.id));
   $("identity").textContent = `أنت تكتب باسم ${me.display_name}`;
-  $("adminToggle").hidden = !me.is_owner;
+  $("adminMenu").hidden = !me.is_owner;
   renderRooms(); renderMessages();
 }
 function subscribe() {
@@ -183,7 +190,11 @@ $("notifyBtn").onclick = async () => {
   beep();
 };
 $("signOutBtn").onclick = () => supabase.auth.signOut();
-$("adminToggle").onclick = () => { $("adminPanel").hidden = !$("adminPanel").hidden; if (!$("adminPanel").hidden && !$("adminList").children.length) loadAdmin(); };
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+  if (b.dataset.open === "general") selectRoom("general");
+  else showView(b.dataset.open);
+});
+document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { renderRooms(); showView("home"); });
 $("addAssistantForm").onsubmit = async (e) => {
   e.preventDefault();
   try {

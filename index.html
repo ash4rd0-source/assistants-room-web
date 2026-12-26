@@ -1,78 +1,30 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123c33">
-  <title>غرفة المساعدين</title>
-  <link rel="stylesheet" href="styles.css?v=3">
-</head>
-<body>
-  <main id="authView" class="auth card">
-    <h1>غرفة المساعدين</h1>
-    <p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
-    <form id="magicForm">
-      <label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label>
-      <button type="submit">ابعت رابط الدخول</button>
-    </form>
-    <hr>
-    <form id="passwordForm">
-      <label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label>
-      <label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit">دخول</button>
-    </form>
-    <p id="authStatus" role="status"></p>
-  </main>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="stylesheet" href="styles.css?v=4"></head><body>
+<main id="authView" class="auth card"><h1>غرفة المساعدين</h1><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
+<form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
+<form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
 
-  <main id="appView" class="app" hidden>
-    <aside>
-      <header>
-        <h1>غرفة المساعدين</h1>
-        <p id="identity"></p>
-        <div class="row">
-          <button id="notifyBtn" type="button">تفعيل التنبيهات</button>
-          <button id="signOutBtn" type="button">خروج</button>
-        </div>
-      </header>
-      <nav id="rooms" aria-label="الغرف"></nav>
-      <section>
-        <h2>الحضور</h2>
-        <p>الحضور المباشر معطّل لتخفيف التطبيق.</p>
-      </section>
-      <button id="adminToggle" type="button" hidden>لوحة إدارة أشرف</button>
-    </aside>
+<main id="appView" class="app" hidden>
+<section id="homeView" class="view">
+<header class="top"><div><h1>غرفة المساعدين</h1><p id="identity"></p></div></header>
+<nav class="menu" aria-label="القائمة الرئيسية">
+<button class="menu-item" data-open="general"><span><b>الغرفة العامة</b><small>كلام الكل في مكان واحد</small></span><span id="generalBadge" class="badge" hidden></span><span>‹</span></button>
+<button class="menu-item" data-open="assistants"><span><b>غرف المساعدين</b><small>اختار مساعد وادخل غرفته</small></span><span>‹</span></button>
+<button id="adminMenu" class="menu-item" data-open="admin" hidden><span><b>الإدارة</b><small>إضافة المساعدين والدعوات</small></span><span>‹</span></button>
+<button class="menu-item" data-open="settings"><span><b>الإعدادات والتنبيهات</b><small>الصوت والإشعارات والخروج</small></span><span>‹</span></button>
+</nav></section>
 
-    <section class="chat card">
-      <header>
-        <h2 id="roomTitle">الغرفة العامة</h2>
-        <p id="typing"></p>
-      </header>
-      <div id="messages" aria-live="polite"></div>
-      <form id="sendForm">
-        <textarea id="messageText" rows="2" placeholder="اكتب رسالتك…" required></textarea>
-        <button id="sendBtn" type="submit">إرسال</button>
-      </form>
-    </section>
+<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>غرف المساعدين</h2></header><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
 
-    <section id="adminPanel" class="admin card" hidden>
-      <h2>إدارة المساعدين والدعوات</h2>
-      <form id="addAssistantForm">
-        <label>الاسم <input id="newName" required></label>
-        <label>البريد <input id="newEmail" type="email" required></label>
-        <label>الدور
-          <select id="newRole">
-            <option value="assistant">مساعد</option>
-            <option value="leader">قائد</option>
-            <option value="viewer">مراقب</option>
-          </select>
-        </label>
-        <button type="submit">إضافة وإنشاء دعوة</button>
-      </form>
-      <p id="inviteOut"></p>
-      <div id="adminList"></div>
-    </section>
-  </main>
-  <script src="config.js?v=3"></script>
-  <script type="module" src="app.js?v=3"></script>
-</body>
-</html>
+<section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2 id="roomTitle">الغرفة العامة</h2><p id="typing"></p></div></header>
+<div id="messages" aria-live="polite"></div>
+<form id="sendForm"><textarea id="messageText" rows="1" placeholder="اكتب رسالتك…" required></textarea><button id="sendBtn">إرسال</button></form></section>
+
+<section id="adminView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإدارة</h2></header>
+<div class="card pad"><h3>إضافة مساعد</h3><form id="addAssistantForm"><label>الاسم <input id="newName" required></label><label>البريد <input id="newEmail" type="email" required></label><label>الدور <select id="newRole"><option value="assistant">مساعد</option><option value="leader">قائد</option><option value="viewer">مراقب</option></select></label><button>إضافة وإنشاء دعوة</button></form>
+<p id="inviteOut"></p><h3>المساعدون</h3><div id="adminList"></div></div></section>
+
+<section id="settingsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإعدادات والتنبيهات</h2></header>
+<div class="card pad menu"><button id="notifyBtn" class="menu-item"><span><b>تفعيل التنبيهات</b><small>إشعار وصوت عند رسالة جديدة</small></span></button>
+<button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
+</main>
+<script src="config.js?v=4"></script><script type="module" src="app.js?v=4"></script></body></html>
