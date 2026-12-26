@@ -135,6 +135,11 @@ async function adminCall(action, payload = {}) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+function showInvite(url) {
+  $("inviteOut").textContent = url || "اتعمل المساعد.";
+  $("copyInvite").hidden = !url;
+  $("copyInvite").onclick = async () => { await navigator.clipboard.writeText(url); $("copyInvite").textContent = "اتنسخ ✓"; };
+}
 async function loadAdmin() {
   try {
     const { participants = [] } = await adminCall("list");
@@ -147,7 +152,7 @@ async function loadAdmin() {
         const b = document.createElement("button"); b.type = "button"; b.textContent = text;
         b.onclick = async () => {
           const result = await adminCall(action, { user_id: p.user_id, redirectTo: location.origin + location.pathname });
-          if (result.invite_url) $("inviteOut").textContent = result.invite_url;
+          if (result.invite_url) showInvite(result.invite_url);
           await loadAdmin();
         };
         row.append(b);
@@ -199,10 +204,10 @@ $("addAssistantForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
     const result = await adminCall("create_assistant", {
-      name: $("newName").value.trim(), email: $("newEmail").value.trim(),
+      name: $("newName").value.trim(),
       role: $("newRole").value, redirectTo: location.origin + location.pathname
     });
-    $("inviteOut").textContent = result.invite_url || "اتعمل المساعد.";
+    showInvite(result.invite_url);
     await loadAdmin();
   } catch (err) { $("inviteOut").textContent = err.message; }
 };
