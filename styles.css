@@ -1,0 +1,15 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#eef4f1;color:#17231f}
+button{background:#146653;color:#fff;border:0;border-radius:.7rem;padding:.65rem 1rem;cursor:pointer}button:disabled{opacity:.55}
+input,select,textarea{width:100%;padding:.7rem;border:1px solid #b8c8c1;border-radius:.7rem;background:#fff;font:inherit}
+label{display:grid;gap:.35rem;margin:.7rem 0}.card{background:#fff;border-radius:1rem;box-shadow:0 8px 30px #123c3318}
+.auth{max-width:430px;margin:8vh auto;padding:1.5rem}.app{display:grid;grid-template-columns:280px 1fr;gap:1rem;max-width:1200px;margin:auto;padding:1rem}
+aside{background:#123c33;color:#fff;border-radius:1rem;padding:1rem;height:calc(100vh - 2rem);position:sticky;top:1rem;overflow:auto}
+.row{display:flex;gap:.5rem;flex-wrap:wrap}nav{display:grid;gap:.5rem;margin:1rem 0}nav button{text-align:right;background:#ffffff18;display:flex;justify-content:space-between}
+nav button.active{background:#fff;color:#123c33}.badge{background:#d43d2a;color:#fff;border-radius:999px;padding:.05rem .45rem}
+.chat{display:flex;flex-direction:column;height:calc(100vh - 2rem);padding:1rem}#messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:.7rem;padding:.5rem}
+.msg{max-width:82%;padding:.7rem .9rem;border-radius:1rem;background:#edf3f0;align-self:flex-start}.msg.mine{align-self:flex-end;background:#d9f0e5}
+.msg small{display:block;color:#5b6d66;margin-bottom:.25rem}.msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#sendForm{display:grid;grid-template-columns:1fr auto;gap:.6rem}.admin{grid-column:1/-1;padding:1rem}.admin form{display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;align-items:end}
+.admin-item{display:flex;gap:.6rem;align-items:center;justify-content:space-between;border-top:1px solid #e2eae6;padding:.7rem 0;flex-wrap:wrap}
+#inviteOut{overflow-wrap:anywhere;background:#f4f8f6;padding:.7rem;border-radius:.7rem}
+@media(max-width:760px){.app{grid-template-columns:1fr}aside{position:static;height:auto}.chat{height:72vh}.admin form{grid-template-columns:1fr}}
