@@ -42,6 +42,49 @@ function notify(message) {
     n.onclick = () => { window.focus(); selectRoom(room); n.close(); };
   }
 }
+// --- Web Push (works even when the room tab/app is closed) ---
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+function urlBase64ToUint8Array(base64) {
+  const padding = "=".repeat((4 - base64.length % 4) % 4);
+  const raw = atob((base64 + padding).replaceAll("-", "+").replaceAll("_", "/"));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+async function pushCall(action, payload = {}) {
+  const { data, error } = await supabase.functions.invoke(cfg.pushFunction, { body: { action, ...payload } });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+function setNotifyState(text) { const el = $("notifyState"); if (el) el.textContent = text; }
+async function syncPushSubscription() {
+  // Register SW, (re)subscribe if permission already granted, save server-side.
+  if (!pushSupported() || !cfg.vapidPublicKey) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return null; }
+  const reg = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  if (Notification.permission !== "granted") {
+    setNotifyState(Notification.permission === "denied" ? "التنبيهات محظورة من إعدادات المتصفح" : "اضغط للتفعيل");
+    return reg;
+  }
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey)
+  });
+  await pushCall("subscribe", { subscription: sub.toJSON() });
+  setNotifyState("مفعّلة على الجهاز ده ✓");
+  return reg;
+}
+async function enablePush() {
+  if (!pushSupported()) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return; }
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") { setNotifyState("التنبيهات محظورة من إعدادات المتصفح"); return; }
+  try { await syncPushSubscription(); beep(); }
+  catch (e) { setNotifyState(`ما اتفعّلتش: ${e.message}`); }
+}
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data?.type === "push-subscription-changed" && state.user) syncPushSubscription().catch(() => {});
+  });
+}
 function updateTitle() {
   const total = [...state.unread.values()].reduce((a, b) => a + b, 0);
   document.title = total ? `(${total}) غرفة المساعدين` : "غرفة المساعدين";
@@ -117,6 +160,9 @@ async function showApp(session) {
   await loadData();
   $("authView").hidden = true; $("appView").hidden = false; $("messageText").disabled = false; $("sendBtn").disabled = false;
   subscribe();
+  syncPushSubscription().catch(() => {}); // re-save endpoint if rotated; no prompt
+  const wantedRoom = new URLSearchParams(location.search).get("room");
+  if (wantedRoom && rooms().includes(wantedRoom)) selectRoom(wantedRoom);
 }
 async function claimInviteIfPresent() {
   const token = new URLSearchParams(location.search).get("invite");
@@ -182,17 +228,26 @@ $("sendForm").onsubmit = async (e) => {
   const text = $("messageText").value.trim();
   if (!text || !state.me) return;
   $("sendBtn").disabled = true;
-  const { error } = await supabase.from("messages").insert({
+  const { data: inserted, error } = await supabase.from("messages").insert({
     author_name: state.me.display_name, assistant_id: state.me.assistant_id,
     body: roomPrefix(state.room) + text
-  });
+  }).select("id").single();
   $("sendBtn").disabled = false;
   if (error) $("typing").textContent = `ما اتبعتتش: ${error.message}`;
-  else { $("messageText").value = ""; $("typing").textContent = ""; $("messageText").focus(); }
+  else {
+    $("messageText").value = ""; $("typing").textContent = ""; $("messageText").focus();
+    // Ask server to push everyone else. Fire-and-forget; the DB webhook (if
+    // configured) is the backstop and push_log dedupes double sends.
+    if (inserted?.id) pushCall("notify", { message_id: inserted.id }).catch(() => {});
+  }
 };
-$("notifyBtn").onclick = async () => {
-  if ("Notification" in window) await Notification.requestPermission();
-  beep();
+$("notifyBtn").onclick = enablePush;
+$("testNotifyBtn").onclick = async () => {
+  try {
+    await enablePush();
+    const r = await pushCall("test");
+    setNotifyState(r.sent ? "اتبعت تنبيه تجريبي ✓" : "مفيش اشتراك محفوظ للجهاز ده بعد");
+  } catch (e) { setNotifyState(`الاختبار فشل: ${e.message}`); }
 };
 $("signOutBtn").onclick = () => supabase.auth.signOut();
 document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
