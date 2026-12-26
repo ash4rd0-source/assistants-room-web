@@ -35,7 +35,7 @@ function notify(message) {
     state.unread.set(room, (state.unread.get(room) || 0) + 1);
     beep(); renderRooms(); updateTitle();
   }
-  if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+  if ("Notification" in window && Notification.permission === "granted") {
     const n = new Notification(`رسالة من ${message.author_name}`, {
       body: cleanBody(message.body).slice(0, 120), tag: message.id
     });
@@ -125,7 +125,7 @@ async function claimInviteIfPresent() {
   const { data, error } = await supabase.functions.invoke(cfg.adminFunction, {
     body: { action: "claim_invite", token, redirectTo: location.origin + location.pathname }
   });
-  if (error || data?.error || (!data?.action_link && !data?.session)) { setStatus(data?.error || "رابط الدعوة غير صالح."); return true; }
+  if (error || !data?.action_link) { setStatus("رابط الدعوة غير صالح أو منتهي أو مستخدم."); return true; }
   location.replace(data.action_link);
   return true;
 }
