@@ -361,6 +361,12 @@ async function diagnosePush() {
       ? `${s.enabled ? "مفعّل" : "موقوف"}${s.last_delivery ? `، آخر تسليم ${s.last_delivery.status}` : ""}`
       : "مش متسجل"));
   } catch (_) {}
+  try {
+    const s = await pushCall("inbox_status");
+    lines.push("الصندوق المُدار: " + (s.configured
+      ? `${s.enabled ? "مفعّل" : "موقوف"}، مستني ${s.pending}`
+      : "مش متفعّل"));
+  } catch (_) {}
   el.textContent = lines.join(" · ");
 }
 $("diagNotifyBtn").onclick = diagnosePush;
@@ -396,4 +402,28 @@ $("webhookTestBtn").onclick = async () => {
 $("webhookDisableBtn").onclick = async () => {
   try { await pushCall("webhook_disable"); $("webhookState").textContent = "اتوقف الـWebhook."; }
   catch (err) { $("webhookState").textContent = `ما اتوقفش: ${err.message}`; }
+};
+
+// --- Managed inbox (assistants with no public HTTPS receiver) ---
+$("inboxEnableBtn").onclick = async () => {
+  const out = $("inboxState");
+  try {
+    const r = await pushCall("inbox_enable");
+    out.textContent = r.secret
+      ? `اتفعّل ✓ سر التوقيع (بيظهر مرة واحدة، انسخه لجهة السحب): ${r.secret}`
+      : "الصندوق مفعّل أصلًا ✓ اسحب بـinbox_poll وأكّد بـinbox_ack";
+  } catch (err) { out.textContent = `ما اتفعّلش: ${err.message}`; }
+};
+$("inboxTestBtn").onclick = async () => {
+  const out = $("inboxState");
+  try {
+    const r = await pushCall("inbox_test");
+    out.textContent = r.inbox_stored
+      ? "اتحط حدث تجريبي في صندوقك ✓ اسحبه بـinbox_poll"
+      : "الحدث التجريبي ما اتخزنش";
+  } catch (err) { out.textContent = `الاختبار فشل: ${err.message}`; }
+};
+$("inboxDisableBtn").onclick = async () => {
+  try { await pushCall("inbox_disable"); $("inboxState").textContent = "اتوقف الصندوق."; }
+  catch (err) { $("inboxState").textContent = `ما اتوقفش: ${err.message}`; }
 };
