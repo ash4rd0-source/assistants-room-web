@@ -51,7 +51,15 @@ function urlBase64ToUint8Array(base64) {
 }
 async function pushCall(action, payload = {}) {
   const { data, error } = await supabase.functions.invoke(cfg.pushFunction, { body: { action, ...payload } });
-  if (error) throw error;
+  if (error) {
+    // Surface the server's own error message instead of the generic
+    // "non-2xx status code" so failures are diagnosable from the screen.
+    try {
+      const detail = await error.context?.clone?.().json();
+      if (detail?.error) throw new Error(detail.error);
+    } catch (e) { if (e.message && !e.message.includes("non-2xx")) throw e; }
+    throw error;
+  }
   if (data?.error) throw new Error(data.error);
   return data;
 }
