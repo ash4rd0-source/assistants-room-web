@@ -58,16 +58,26 @@ async function pushCall(action, payload = {}) {
 function setNotifyState(text) { const el = $("notifyState"); if (el) el.textContent = text; }
 async function syncPushSubscription() {
   // Register SW, (re)subscribe if permission already granted, save server-side.
-  if (!pushSupported() || !cfg.vapidPublicKey) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return null; }
+  // The VAPID public key comes from the server (it self-provisions the pair),
+  // so the frontend never carries a stale or mismatched key.
+  if (!pushSupported()) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return null; }
   const reg = await navigator.serviceWorker.register("sw.js");
   await navigator.serviceWorker.ready;
   if (Notification.permission !== "granted") {
     setNotifyState(Notification.permission === "denied" ? "التنبيهات محظورة من إعدادات المتصفح" : "اضغط للتفعيل");
     return reg;
   }
+  const { vapid_public_key } = await pushCall("public_key");
+  const keyBytes = urlBase64ToUint8Array(vapid_public_key);
   let sub = await reg.pushManager.getSubscription();
+  const currentKey = sub?.options?.applicationServerKey
+    ? new Uint8Array(sub.options.applicationServerKey) : null;
+  if (sub && (!currentKey || currentKey.length !== keyBytes.length ||
+      currentKey.some((b, i) => b !== keyBytes[i]))) {
+    await sub.unsubscribe(); sub = null; // key rotated: old subscription is dead
+  }
   if (!sub) sub = await reg.pushManager.subscribe({
-    userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey)
+    userVisibleOnly: true, applicationServerKey: keyBytes
   });
   await pushCall("subscribe", { subscription: sub.toJSON() });
   setNotifyState("مفعّلة على الجهاز ده ✓");
