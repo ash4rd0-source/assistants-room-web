@@ -50,7 +50,20 @@ function urlBase64ToUint8Array(base64) {
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
 async function pushCall(action, payload = {}) {
-  const { data, error } = await supabase.functions.invoke(cfg.pushFunction, { body: { action, ...payload } });
+  // Send the session token explicitly, refreshing first when it is about
+  // to expire: in embedded browsers the stored session can look signed-in
+  // in the UI while its token is already dead, which the server reported
+  // as «سجل دخولك أولًا».
+  let { data: { session } } = await supabase.auth.getSession();
+  if (session && session.expires_at * 1000 < Date.now() + 60000) {
+    const refreshed = await supabase.auth.refreshSession();
+    if (refreshed.data.session) session = refreshed.data.session;
+  }
+  if (!session) throw new Error("الجلسة مش موجودة — سجل دخولك من جديد");
+  const { data, error } = await supabase.functions.invoke(cfg.pushFunction, {
+    body: { action, ...payload },
+    headers: { Authorization: `Bearer ${session.access_token}` }
+  });
   if (error) {
     // Surface the server's own error message instead of the generic
     // "non-2xx status code" so failures are diagnosable from the screen.
@@ -334,6 +347,20 @@ async function diagnosePush() {
     const sub = reg ? await reg.pushManager.getSubscription() : null;
     lines.push("اشتراك Push: " + (sub ? "موجود" : "مش موجود"));
   } catch (e) { lines.push("خطأ فحص: " + e.message); }
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    lines.push("الجلسة: " + (session
+      ? `موجودة، تنتهي ${new Date(session.expires_at * 1000).toLocaleTimeString("ar-EG")}`
+      : "مش موجودة"));
+    await pushCall("public_key");
+    lines.push("السيرفر شايف دخولك: أيوه ✓");
+  } catch (e) { lines.push("السيرفر شايف دخولك: لأ (" + e.message + ")"); }
+  try {
+    const s = await pushCall("webhook_status");
+    lines.push("Webhook: " + (s.configured
+      ? `${s.enabled ? "مفعّل" : "موقوف"}${s.last_delivery ? `، آخر تسليم ${s.last_delivery.status}` : ""}`
+      : "مش متسجل"));
+  } catch (_) {}
   el.textContent = lines.join(" · ");
 }
 $("diagNotifyBtn").onclick = diagnosePush;
@@ -345,4 +372,28 @@ $("resetNotifyBtn").onclick = async () => {
     if (sub) await sub.unsubscribe();
     el.textContent = "اتمسح الاشتراك القديم. دلوقتي اضغط تفعيل التنبيهات.";
   } catch (e) { el.textContent = "ما اتمسحش: " + e.message; }
+};
+
+// --- Webhook (assistants with no device push) ---
+$("webhookForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const out = $("webhookState");
+  try {
+    const r = await pushCall("webhook_set", { url: $("webhookUrl").value.trim() });
+    // Shown once: the receiver needs this secret to verify signatures.
+    out.textContent = `اتسجل ✓ سر التوقيع (بيظهر مرة واحدة، انسخه لجهة الاستقبال): ${r.secret}`;
+  } catch (err) { out.textContent = `ما اتسجلش: ${err.message}`; }
+};
+$("webhookTestBtn").onclick = async () => {
+  const out = $("webhookState");
+  try {
+    const r = await pushCall("webhook_test");
+    out.textContent = r.status === "sent"
+      ? "وصل اختبار Webhook للجهة المسجلة ✓"
+      : `الاختبار ما وصلش: ${r.error || r.status}`;
+  } catch (err) { out.textContent = `الاختبار فشل: ${err.message}`; }
+};
+$("webhookDisableBtn").onclick = async () => {
+  try { await pushCall("webhook_disable"); $("webhookState").textContent = "اتوقف الـWebhook."; }
+  catch (err) { $("webhookState").textContent = `ما اتوقفش: ${err.message}`; }
 };
