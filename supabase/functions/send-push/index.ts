@@ -13,6 +13,13 @@
 // SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are automatic.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import {
+  messageEventPayload,
+  newWebhookSecret,
+  signWebhook,
+  testEventPayload,
+  validateWebhookUrl,
+} from "./webhook.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -179,6 +186,60 @@ Deno.serve(async (req) => {
     return { fcm_sent: sent, fcm_removed: removed };
   }
 
+  // --- Per-participant webhooks (assistants with no device push) ---
+  // Signed POST to the endpoint the participant registered; delivery is
+  // claimed in webhook_deliveries first so double triggers send once.
+  async function deliverWebhook(endpointRow: any, payload: any) {
+    const messageId = String(payload.message.id);
+    const { error: claimError } = await admin.from("webhook_deliveries")
+      .insert({
+        user_id: endpointRow.user_id,
+        message_id: messageId,
+        event: payload.event,
+      });
+    if (claimError) return { skipped: "already-delivered" };
+    const rawBody = JSON.stringify(payload);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    let status = "failed", httpStatus: number | null = null, error = "";
+    try {
+      const res = await fetch(endpointRow.url, {
+        method: "POST",
+        redirect: "manual", // never follow into an internal address
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          "Content-Type": "application/json",
+          "x-room-event": payload.event,
+          "x-room-timestamp": timestamp,
+          "x-room-signature": await signWebhook(
+            endpointRow.secret, timestamp, rawBody),
+        },
+        body: rawBody,
+      });
+      httpStatus = res.status;
+      if (res.ok) status = "sent";
+      else error = `http_${res.status}`;
+    } catch (e: any) {
+      error = e?.name === "TimeoutError" ? "timeout" : "network_error";
+    }
+    await admin.from("webhook_deliveries")
+      .update({ status, http_status: httpStatus, error })
+      .eq("user_id", endpointRow.user_id)
+      .eq("message_id", messageId).eq("event", payload.event);
+    return { status, http_status: httpStatus, error };
+  }
+  async function deliverWebhooks(recipientIds: string[], payload: any) {
+    if (!recipientIds.length) return { webhook_sent: 0, webhook_failed: 0 };
+    const { data: rows } = await admin.from("webhook_endpoints")
+      .select("*").in("user_id", recipientIds).eq("enabled", true);
+    let sent = 0, failed = 0;
+    await Promise.all((rows || []).map(async (row: any) => {
+      const r = await deliverWebhook(row, payload);
+      if (r.status === "sent") sent++;
+      else if (r.status === "failed") failed++;
+    }));
+    return { webhook_sent: sent, webhook_failed: failed };
+  }
+
   async function notifyMessage(message: any) {
     // Claim once: client invoke + DB webhook may both fire for one message.
     const { error: claimError } = await admin.from("push_log")
@@ -207,11 +268,13 @@ Deno.serve(async (req) => {
       tag: String(message.id),
       url: roomUrl || "./"
     };
-    const [web, fcm] = await Promise.all([
+    const [web, fcm, hooks] = await Promise.all([
       sendToSubscriptions(subs || [], payload),
-      sendToFcmTokens(fcmRows || [], payload)
+      sendToFcmTokens(fcmRows || [], payload),
+      deliverWebhooks(recipientIds,
+        messageEventPayload(message, room, cleanBody(message.body || "")))
     ]);
-    return { ...web, ...fcm };
+    return { ...web, ...fcm, ...hooks };
   }
 
   // --- DB webhook path (backstop if the sender's tab dies after insert) ---
@@ -228,8 +291,19 @@ Deno.serve(async (req) => {
   const callerClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: authHeader } }
   });
-  const { data: { user } } = await callerClient.auth.getUser();
-  if (!user) return json({ error: "سجل دخولك أولًا" }, 401);
+  const { data: { user }, error: authError } =
+    await callerClient.auth.getUser();
+  if (!user) {
+    // Reason category only (no token material): distinguishes a missing
+    // Authorization header from an expired/invalid session token, which
+    // is what «سجل دخولك أولًا» while visibly signed in turned out to hide.
+    const code = !authHeader
+      ? "no_authorization_header"
+      : /expired/i.test(authError?.message || "")
+      ? "token_expired"
+      : "invalid_token";
+    return json({ error: "سجل دخولك أولًا", code }, 401);
+  }
   const { data: me } = await admin.from("room_participants")
     .select("*").eq("user_id", user.id).single();
   if (!me || me.disabled) return json({ error: "الحساب غير متاح" }, 403);
@@ -294,6 +368,44 @@ Deno.serve(async (req) => {
         sendToFcmTokens(fcmRows || [], payload)
       ]);
       return json({ ...web, ...fcm });
+    }
+    if (action === "webhook_set") {
+      const hookUrl = validateWebhookUrl(body.url);
+      if (!hookUrl) {
+        return json({ error: "رابط Webhook غير صالح (لازم https عام)" }, 400);
+      }
+      const secret = newWebhookSecret();
+      const { error } = await admin.from("webhook_endpoints").upsert({
+        user_id: user.id, url: hookUrl, secret, enabled: true,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+      if (error) throw error;
+      // Secret returned exactly once, to its authenticated owner, so the
+      // receiver can verify x-room-signature. Never stored client-side
+      // by the room UI and never readable again from the server.
+      return json({ ok: true, url: hookUrl, secret });
+    }
+    if (action === "webhook_status") {
+      const { data: row } = await admin.from("webhook_endpoints")
+        .select("url, enabled, updated_at").eq("user_id", user.id)
+        .maybeSingle();
+      const { data: last } = await admin.from("webhook_deliveries")
+        .select("event, status, http_status, error, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      return json({ configured: !!row, ...(row || {}), last_delivery: last });
+    }
+    if (action === "webhook_disable") {
+      await admin.from("webhook_endpoints")
+        .update({ enabled: false, updated_at: new Date().toISOString() })
+        .eq("user_id", user.id);
+      return json({ ok: true });
+    }
+    if (action === "webhook_test") {
+      const { data: row } = await admin.from("webhook_endpoints")
+        .select("*").eq("user_id", user.id).eq("enabled", true).maybeSingle();
+      if (!row) return json({ error: "مفيش Webhook مفعّل" }, 400);
+      return json(await deliverWebhook(row, testEventPayload(me.display_name)));
     }
     if (action === "notify") {
       const { data: message } = await admin.from("messages")
