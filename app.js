@@ -287,7 +287,7 @@ $("testNotifyBtn").onclick = async () => {
   try {
     await enablePush();
     const r = await pushCall("test");
-    setNotifyState(r.sent ? "اتبعت تنبيه تجريبي ✓" : "مفيش اشتراك محفوظ للجهاز ده بعد");
+    setNotifyState((r.sent || r.fcm_sent) ? "اتبعت تنبيه تجريبي ✓" : "مفيش اشتراك محفوظ للجهاز ده بعد");
   } catch (e) { setNotifyState(`الاختبار فشل: ${e.message}`); }
 };
 $("signOutBtn").onclick = () => supabase.auth.signOut();
