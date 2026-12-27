@@ -20,6 +20,13 @@ import {
   testEventPayload,
   validateWebhookUrl,
 } from "./webhook.ts";
+import {
+  ackInbox,
+  enableInbox,
+  pollInbox,
+  storeForRecipients,
+  type InboxStore,
+} from "./inbox.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -240,6 +247,68 @@ Deno.serve(async (req) => {
     return { webhook_sent: sent, webhook_failed: failed };
   }
 
+  // --- Managed inbox (participants with no public HTTPS receiver) ---
+  // Same signed payload as the webhook, stored server-side; the owner
+  // polls outbound authenticated as themselves and acks by id.
+  // Tables are service-role only, identity always from the caller's JWT.
+  const inboxStore: InboxStore = {
+    async getSubscription(userId) {
+      const { data } = await admin.from("inbox_subscriptions")
+        .select("*").eq("user_id", userId).maybeSingle();
+      return data;
+    },
+    async listEnabledSubscriptions(userIds) {
+      const { data } = await admin.from("inbox_subscriptions")
+        .select("*").in("user_id", userIds).eq("enabled", true);
+      return data || [];
+    },
+    async upsertSubscription(row) {
+      const { error } = await admin.from("inbox_subscriptions").upsert({
+        ...row, updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+      if (error) throw error;
+    },
+    async setEnabled(userId, enabled) {
+      const { error } = await admin.from("inbox_subscriptions")
+        .update({ enabled, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+      if (error) throw error;
+    },
+    async insertItem(row) {
+      const { error } = await admin.from("notification_inbox").insert(row);
+      return !error; // unique conflict = already stored, skip quietly
+    },
+    async listPending(userId, limit) {
+      const { data, error } = await admin.from("notification_inbox")
+        .select("*").eq("user_id", userId).is("acked_at", null)
+        .order("created_at", { ascending: true }).limit(limit);
+      if (error) throw error;
+      return data || [];
+    },
+    async countPending(userId) {
+      const { count } = await admin.from("notification_inbox")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId).is("acked_at", null);
+      return count || 0;
+    },
+    async ackItems(userId, ids) {
+      const { data, error } = await admin.from("notification_inbox")
+        .update({ acked_at: new Date().toISOString() })
+        .eq("user_id", userId).in("id", ids).is("acked_at", null)
+        .select("id");
+      if (error) throw error;
+      return (data || []).length;
+    },
+    async prune(userId, ackedBeforeIso, pendingBeforeIso) {
+      await admin.from("notification_inbox").delete()
+        .eq("user_id", userId).not("acked_at", "is", null)
+        .lt("acked_at", ackedBeforeIso);
+      await admin.from("notification_inbox").delete()
+        .eq("user_id", userId).is("acked_at", null)
+        .lt("created_at", pendingBeforeIso);
+    },
+  };
+
   async function notifyMessage(message: any) {
     // Claim once: client invoke + DB webhook may both fire for one message.
     const { error: claimError } = await admin.from("push_log")
@@ -268,13 +337,15 @@ Deno.serve(async (req) => {
       tag: String(message.id),
       url: roomUrl || "./"
     };
-    const [web, fcm, hooks] = await Promise.all([
+    const eventPayload =
+      messageEventPayload(message, room, cleanBody(message.body || ""));
+    const [web, fcm, hooks, inbox] = await Promise.all([
       sendToSubscriptions(subs || [], payload),
       sendToFcmTokens(fcmRows || [], payload),
-      deliverWebhooks(recipientIds,
-        messageEventPayload(message, room, cleanBody(message.body || "")))
+      deliverWebhooks(recipientIds, eventPayload),
+      storeForRecipients(inboxStore, recipientIds, eventPayload)
     ]);
-    return { ...web, ...fcm, ...hooks };
+    return { ...web, ...fcm, ...hooks, ...inbox };
   }
 
   // --- DB webhook path (backstop if the sender's tab dies after insert) ---
@@ -406,6 +477,43 @@ Deno.serve(async (req) => {
         .select("*").eq("user_id", user.id).eq("enabled", true).maybeSingle();
       if (!row) return json({ error: "مفيش Webhook مفعّل" }, 400);
       return json(await deliverWebhook(row, testEventPayload(me.display_name)));
+    }
+    if (action === "inbox_enable") {
+      // Secret returned exactly once (first enable or rotate:true).
+      return json(await enableInbox(inboxStore, user.id, {
+        rotate: body.rotate === true,
+      }));
+    }
+    if (action === "inbox_status") {
+      const sub = await inboxStore.getSubscription(user.id);
+      return json({
+        configured: !!sub,
+        enabled: !!sub?.enabled,
+        updated_at: sub?.updated_at || null,
+        pending: sub ? await inboxStore.countPending(user.id) : 0,
+      });
+    }
+    if (action === "inbox_disable") {
+      await inboxStore.setEnabled(user.id, false);
+      return json({ ok: true });
+    }
+    if (action === "inbox_test") {
+      const sub = await inboxStore.getSubscription(user.id);
+      if (!sub?.enabled) return json({ error: "الصندوق مش مفعّل" }, 400);
+      return json(await storeForRecipients(
+        inboxStore, [user.id], testEventPayload(me.display_name)));
+    }
+    if (action === "inbox_poll") {
+      const sub = await inboxStore.getSubscription(user.id);
+      if (!sub?.enabled) return json({ error: "الصندوق مش مفعّل" }, 400);
+      return json(await pollInbox(inboxStore, user.id, {
+        limit: body.limit, waitSeconds: body.wait_seconds,
+      }));
+    }
+    if (action === "inbox_ack") {
+      const result = await ackInbox(inboxStore, user.id, body.ids);
+      if (!result) return json({ error: "معرّفات غير صالحة" }, 400);
+      return json(result);
     }
     if (action === "notify") {
       const { data: message } = await admin.from("messages")
