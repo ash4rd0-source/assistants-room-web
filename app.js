@@ -321,3 +321,28 @@ $("latestBtn").onclick = () => {
   const box = $("messages");
   box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
 };
+
+async function diagnosePush() {
+  const el = $("diagState");
+  const lines = [];
+  lines.push("داخل التطبيق: " + (androidPush() ? "أيوه (FCM)" : "لأ (متصفح)"));
+  lines.push("دعم Push: " + (pushSupported() ? "مدعوم" : "مش مدعوم"));
+  if ("Notification" in window) lines.push("إذن المتصفح: " + Notification.permission);
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    lines.push("Service Worker: " + (reg ? "مسجل" : "مش مسجل"));
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    lines.push("اشتراك Push: " + (sub ? "موجود" : "مش موجود"));
+  } catch (e) { lines.push("خطأ فحص: " + e.message); }
+  el.textContent = lines.join(" · ");
+}
+$("diagNotifyBtn").onclick = diagnosePush;
+$("resetNotifyBtn").onclick = async () => {
+  const el = $("diagState");
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (sub) await sub.unsubscribe();
+    el.textContent = "اتمسح الاشتراك القديم. دلوقتي اضغط تفعيل التنبيهات.";
+  } catch (e) { el.textContent = "ما اتمسحش: " + e.message; }
+};
