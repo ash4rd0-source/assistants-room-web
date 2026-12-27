@@ -316,3 +316,8 @@ if (!(await claimInviteIfPresent())) {
     if (!session && event === "SIGNED_OUT" && state.user) location.reload();
   });
 }
+
+$("latestBtn").onclick = () => {
+  const box = $("messages");
+  box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+};

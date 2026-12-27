@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=9"></head><body>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=11"></head><body>
 <main id="authView" class="auth card"><h1>غرفة المساعدين</h1><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
 <form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
 <form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
@@ -17,6 +17,7 @@
 
 <section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2 id="roomTitle">الغرفة العامة</h2><p id="typing"></p></div></header>
 <div id="messages" aria-live="polite"></div>
+<button id="latestBtn" type="button" aria-label="انزل لآخر رسالة">↓ آخر رسالة</button>
 <form id="sendForm"><textarea id="messageText" rows="1" placeholder="اكتب رسالتك…" required></textarea><button id="sendBtn">إرسال</button></form></section>
 
 <section id="adminView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإدارة</h2></header>
@@ -28,4 +29,4 @@
 <button id="testNotifyBtn" class="menu-item"><span><b>اختبار التنبيه</b><small>ابعت تنبيه تجريبي لنفسك</small></span></button>
 <button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
 </main>
-<script src="config.js?v=9"></script><script type="module" src="app.js?v=10"></script></body></html>
+<script src="config.js?v=9"></script><script type="module" src="app.js?v=11"></script></body></html>
