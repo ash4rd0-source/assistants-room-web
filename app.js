@@ -87,7 +87,7 @@ async function syncPushSubscription() {
   const reg = await navigator.serviceWorker.register("sw.js");
   await navigator.serviceWorker.ready;
   if (Notification.permission !== "granted") {
-    setNotifyState(Notification.permission === "denied" ? "التنبيهات محظورة من إعدادات المتصفح" : "اضغط للتفعيل");
+    setNotifyState(Notification.permission === "denied" ? "التنبيهات محظورة فعلاً من إعدادات المتصفح" : "اضغط للتفعيل");
     return reg;
   }
   const { vapid_public_key } = await pushCall("public_key");
@@ -117,7 +117,7 @@ async function enablePush() {
   }
   if (!pushSupported()) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return; }
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") { setNotifyState("التنبيهات محظورة من إعدادات المتصفح"); return; }
+  if (permission !== "granted") { setNotifyState(Notification.permission === "denied" ? "التنبيهات محظورة فعلاً من إعدادات المتصفح" : "المتصفح ما أظهرش طلب الإذن (لسه default) — افتح الرابط في متصفح عادي واسمح من إعدادات الموقع"); return; }
   try { await syncPushSubscription(); beep(); }
   catch (e) { setNotifyState(`ما اتفعّلتش: ${e.message}`); }
 }
