@@ -1,3 +1,4 @@
+// Deployed exactly from GitHub via Supabase GitHub integration.
 // Web Push for Assistants Room.
 // Deploy with verify_jwt=false: the DB webhook has no user JWT, so this
 // function authenticates each path itself:
