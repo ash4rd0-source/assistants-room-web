@@ -146,3 +146,24 @@ create table if not exists public.push_config (
 alter table public.push_config enable row level security;
 revoke all on public.push_config from anon, authenticated;
 grant select, insert, update, delete on public.push_config to service_role;
+
+-- Android FCM device tokens, one row per device, bound to the participant.
+create table if not exists public.fcm_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.room_participants(user_id) on delete cascade,
+  token text unique not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists fcm_tokens_user_idx on public.fcm_tokens (user_id);
+alter table public.fcm_tokens enable row level security;
+revoke all on public.fcm_tokens from anon, authenticated;
+grant select, insert, update, delete on public.fcm_tokens to service_role;
+
+-- Firebase service account (moved here by send-push from private storage).
+alter table public.push_config
+  add column if not exists fcm_service_account jsonb;
+
+-- Private bucket for the one-time service-account upload.
+insert into storage.buckets (id, name, public)
+values ('private-config', 'private-config', false)
+on conflict (id) do nothing;

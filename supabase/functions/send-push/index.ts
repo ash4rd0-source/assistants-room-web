@@ -81,6 +81,103 @@ Deno.serve(async (req) => {
     return { sent, removed };
   }
 
+  // --- Android (FCM) ---
+  // The Firebase service-account JSON is uploaded once to the private
+  // Storage bucket "private-config" as fcm-service-account.json; the first
+  // send moves it into push_config (service_role only) and deletes the
+  // storage object. Its contents never pass through chat or the frontend.
+  async function getFcmServiceAccount() {
+    if (config.fcm_service_account) return config.fcm_service_account;
+    try {
+      const { data: file, error } = await admin.storage
+        .from("private-config").download("fcm-service-account.json");
+      if (error || !file) return null;
+      const sa = JSON.parse(await file.text());
+      await admin.from("push_config")
+        .update({ fcm_service_account: sa }).eq("id", 1);
+      await admin.storage.from("private-config")
+        .remove(["fcm-service-account.json"]);
+      config.fcm_service_account = sa;
+      return sa;
+    } catch (_) {
+      return null;
+    }
+  }
+  const b64url = (bytes: Uint8Array) =>
+    btoa(String.fromCharCode(...bytes)).replaceAll("+", "-")
+      .replaceAll("/", "_").replaceAll("=", "");
+  async function googleAccessToken(sa: any) {
+    const now = Math.floor(Date.now() / 1000);
+    const header = b64url(new TextEncoder().encode(
+      JSON.stringify({ alg: "RS256", typ: "JWT" })));
+    const claims = b64url(new TextEncoder().encode(JSON.stringify({
+      iss: sa.client_email,
+      scope: "https://www.googleapis.com/auth/firebase.messaging",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now, exp: now + 3600
+    })));
+    const pem = String(sa.private_key).replace(/-----[^-]+-----/g, "")
+      .replace(/\s/g, "");
+    const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey(
+      "pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false, ["sign"]);
+    const signature = new Uint8Array(await crypto.subtle.sign(
+      "RSASSA-PKCS1-v1_5", key,
+      new TextEncoder().encode(`${header}.${claims}`)));
+    const jwt = `${header}.${claims}.${b64url(signature)}`;
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: jwt
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    return data.access_token || null;
+  }
+  async function sendToFcmTokens(rows: any[], payload: any) {
+    if (!rows.length) return { fcm_sent: 0, fcm_removed: 0 };
+    const sa = await getFcmServiceAccount();
+    if (!sa) return { fcm_sent: 0, fcm_removed: 0, fcm: "not-configured" };
+    const accessToken = await googleAccessToken(sa).catch(() => null);
+    if (!accessToken) return { fcm_sent: 0, fcm_removed: 0, fcm: "auth-failed" };
+    let sent = 0, removed = 0;
+    await Promise.all(rows.map(async (r) => {
+      try {
+        const res = await fetch(
+          `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${accessToken}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ message: {
+              token: r.token,
+              data: {
+                title: String(payload.title || "غرفة المساعدين"),
+                body: String(payload.body || ""),
+                tag: String(payload.tag || ""),
+                url: String(payload.url || "./")
+              },
+              android: { priority: "high", ttl: "3600s" }
+            } })
+          });
+        if (res.ok) { sent++; return; }
+        const err = await res.json().catch(() => ({}));
+        const status = err?.error?.status || "";
+        if (res.status === 404 || status === "UNREGISTERED" ||
+            status === "INVALID_ARGUMENT") {
+          await admin.from("fcm_tokens").delete().eq("token", r.token);
+          removed++;
+        }
+      } catch (_) { /* one dead token must not block the rest */ }
+    }));
+    return { fcm_sent: sent, fcm_removed: removed };
+  }
+
   async function notifyMessage(message: any) {
     // Claim once: client invoke + DB webhook may both fire for one message.
     const { error: claimError } = await admin.from("push_log")
@@ -96,16 +193,24 @@ Deno.serve(async (req) => {
       return p.display_name === room || p.is_owner; // private room: its owner + Ashraf
     });
     if (!recipients.length) return { sent: 0 };
+    const recipientIds = recipients.map((p: any) => p.user_id);
     const { data: subs } = await admin.from("push_subscriptions")
-      .select("*").in("user_id", recipients.map((p: any) => p.user_id));
+      .select("*").in("user_id", recipientIds);
+    const { data: fcmRows } = await admin.from("fcm_tokens")
+      .select("*").in("user_id", recipientIds);
     const roomUrl = (Deno.env.get("ROOM_URL") || "") +
       (room === "general" ? "" : `?room=${encodeURIComponent(room)}`);
-    return sendToSubscriptions(subs || [], {
+    const payload = {
       title: `رسالة من ${message.author_name}`,
       body: cleanBody(message.body || "").slice(0, 160),
       tag: String(message.id),
       url: roomUrl || "./"
-    });
+    };
+    const [web, fcm] = await Promise.all([
+      sendToSubscriptions(subs || [], payload),
+      sendToFcmTokens(fcmRows || [], payload)
+    ]);
+    return { ...web, ...fcm };
   }
 
   // --- DB webhook path (backstop if the sender's tab dies after insert) ---
@@ -156,15 +261,38 @@ Deno.serve(async (req) => {
         .eq("endpoint", String(body.endpoint || "")).eq("user_id", user.id);
       return json({ ok: true });
     }
+    if (action === "fcm_subscribe") {
+      const token = String(body.token || "");
+      if (token.length < 20) return json({ error: "رمز جهاز غير صالح" }, 400);
+      // Upsert by token: a shared phone rebinds to the signed-in identity.
+      const { error } = await admin.from("fcm_tokens").upsert({
+        user_id: user.id, token,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "token" });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+    if (action === "fcm_unsubscribe") {
+      await admin.from("fcm_tokens").delete()
+        .eq("token", String(body.token || "")).eq("user_id", user.id);
+      return json({ ok: true });
+    }
     if (action === "test") {
       const { data: subs } = await admin.from("push_subscriptions")
         .select("*").eq("user_id", user.id);
-      return json(await sendToSubscriptions(subs || [], {
+      const { data: fcmRows } = await admin.from("fcm_tokens")
+        .select("*").eq("user_id", user.id);
+      const payload = {
         title: "غرفة المساعدين",
         body: `تنبيه تجريبي يا ${me.display_name} ✓`,
         tag: `test-${Date.now()}`,
         url: Deno.env.get("ROOM_URL") || "./"
-      }));
+      };
+      const [web, fcm] = await Promise.all([
+        sendToSubscriptions(subs || [], payload),
+        sendToFcmTokens(fcmRows || [], payload)
+      ]);
+      return json({ ...web, ...fcm });
     }
     if (action === "notify") {
       const { data: message } = await admin.from("messages")

@@ -56,7 +56,22 @@ async function pushCall(action, payload = {}) {
   return data;
 }
 function setNotifyState(text) { const el = $("notifyState"); if (el) el.textContent = text; }
+// Android app bridge: the APK registers its FCM device token through here.
+const androidPush = () => window.AndroidPush?.getToken ? window.AndroidPush : null;
+async function syncFcmToken() {
+  const bridge = androidPush();
+  if (!bridge) return false;
+  const token = bridge.getToken();
+  if (!token) { setNotifyState("بنجهّز تنبيه التطبيق…"); return false; }
+  await pushCall("fcm_subscribe", { token });
+  setNotifyState("مفعّلة على التطبيق ده ✓");
+  return true;
+}
+window.__fcmTokenReady = () => { if (state.user) syncFcmToken().catch(() => {}); };
 async function syncPushSubscription() {
+  // Inside the Android app, FCM is the notification channel (Web Push does
+  // not exist in a WebView).
+  if (androidPush()) { await syncFcmToken(); return null; }
   // Register SW, (re)subscribe if permission already granted, save server-side.
   // The VAPID public key comes from the server (it self-provisions the pair),
   // so the frontend never carries a stale or mismatched key.
@@ -84,6 +99,14 @@ async function syncPushSubscription() {
   return reg;
 }
 async function enablePush() {
+  const bridge = androidPush();
+  if (bridge) {
+    try {
+      bridge.requestPermission?.();
+      await syncFcmToken(); beep();
+    } catch (e) { setNotifyState(`ما اتفعّلتش: ${e.message}`); }
+    return;
+  }
   if (!pushSupported()) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return; }
   const permission = await Notification.requestPermission();
   if (permission !== "granted") { setNotifyState("التنبيهات محظورة من إعدادات المتصفح"); return; }
