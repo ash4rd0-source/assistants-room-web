@@ -121,3 +121,27 @@ html[data-theme="dark"] .card-ico{background:#2ea88a2E}
 .top h1{font-size:26px}.top h2{font-size:23px}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .job-row b{font-size:16.5px}.job-row small{font-size:13.5px}
+
+/* --- تصميم داخلي 2026-12-28: كتابة وأيقونات وصور شخصية --- */
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+.avatar,.room-avatar{position:relative;overflow:hidden;flex-shrink:0}
+.avatar{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--person,#146653)}
+.room-avatar{box-shadow:0 0 0 2px var(--surface),0 0 0 5px currentColor}
+.avatar img,.room-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.msg{border-radius:20px;border-start-start-radius:6px;box-shadow:0 1px 4px #0000001a}
+.msg-row.mine .msg{border-start-start-radius:20px;border-start-end-radius:6px}
+.msg p{font-weight:500;letter-spacing:0}
+.msg .who{font-weight:800}
+#messages{gap:12px;padding:14px 6px}
+#sendForm{align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:6px;margin:8px 0 calc(8px + env(safe-area-inset-bottom));box-shadow:0 4px 18px #00000014}
+#messageText{border:0;background:transparent;padding:12px 16px;font-size:17px;line-height:1.5;box-shadow:none!important;outline:none}
+#sendBtn{border-radius:24px;padding:0 22px;font-size:16px}
+#sendBtn span{display:inline-block;transform:scaleX(-1);margin-inline-end:4px}
+.card-ico{font-size:24px}
+.menu-item{border-radius:20px}
+#bottomNav .nav-ico{font-size:22px;line-height:1}
+html[data-theme="dark"] #sendForm{background:#1B2530}
+/* صورتك الشخصية في الإعدادات */
+.avatar-setting{align-items:center}
+#avatarFile{max-width:100%;font:inherit}
+label.menu-item{cursor:pointer}

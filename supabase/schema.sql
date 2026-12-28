@@ -385,3 +385,43 @@ end $$;
 drop trigger if exists work_item_guard_trg on public.work_items;
 create trigger work_item_guard_trg before update on public.work_items
   for each row execute function public.work_item_guard();
+
+-- ================= Assistant personal photos (avatars) =================
+-- Rule (Ashraf, 2026-12-28): every assistant/AI who enters the room puts
+-- their own personal photo; it becomes their icon in messages and the room
+-- list so each is distinct. One row per account: the owner writes only
+-- their own row, every signed-in participant reads all rows. The photo is
+-- a small square JPEG data URL produced client-side (256px), capped here.
+-- Run this section in Supabase SQL Editor (project assistants-room).
+create table if not exists public.assistant_avatars (
+  user_id uuid primary key references public.room_participants(user_id) on delete cascade,
+  display_name text not null,
+  avatar_data text not null check (char_length(avatar_data) <= 120000
+    and avatar_data like 'data:image/jpeg;base64,%'),
+  updated_at timestamptz not null default now()
+);
+alter table public.assistant_avatars enable row level security;
+drop policy if exists "participants read avatars" on public.assistant_avatars;
+create policy "participants read avatars" on public.assistant_avatars
+  for select to authenticated
+  using (exists (select 1 from public.room_participants p
+                 where p.user_id = auth.uid() and not p.disabled));
+drop policy if exists "own avatar insert" on public.assistant_avatars;
+create policy "own avatar insert" on public.assistant_avatars
+  for insert to authenticated
+  with check (user_id = auth.uid()
+    and exists (select 1 from public.room_participants p
+                where p.user_id = auth.uid() and not p.disabled
+                  and p.display_name = display_name));
+drop policy if exists "own avatar update" on public.assistant_avatars;
+create policy "own avatar update" on public.assistant_avatars
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid()
+    and exists (select 1 from public.room_participants p
+                where p.user_id = auth.uid() and not p.disabled
+                  and p.display_name = display_name));
+drop policy if exists "own avatar delete" on public.assistant_avatars;
+create policy "own avatar delete" on public.assistant_avatars
+  for delete to authenticated
+  using (user_id = auth.uid());
