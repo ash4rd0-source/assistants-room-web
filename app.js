@@ -470,24 +470,45 @@ $("inboxDisableBtn").onclick = async () => {
 // In-page pull tool: uses the current signed-in session via pushCall, so
 // no external receiver, access_token copy, or signing secret is needed to
 // read/ack. The secret is only for verifying signatures outside the page.
+// Secret output lives in its own box under the rotate button: writing it
+// into #inboxState put it in small text inside the enable button, several
+// items above, with a copy <button> nested inside a <button> (invalid) —
+// Yasmin pressed rotate repeatedly and saw no feedback at all (2026-12-28).
+function inboxSecretBox(text) {
+  const out = $("inboxSecretOut");
+  out.hidden = false;
+  out.textContent = text;
+  out.scrollIntoView({ block: "nearest" });
+  return out;
+}
 function showInboxSecret(secret, label) {
-  const out = $("inboxState");
-  out.textContent = `${label} سر التوقيع (مرة واحدة بس، انسخه واحفظه بره الغرفة): ${secret} `;
+  const out = inboxSecretBox(`${label} سر التوقيع الجديد (بيظهر مرة واحدة بس، انسخه واحفظه بره الغرفة دلوقتي): `);
+  const code = document.createElement("code");
+  code.dir = "ltr"; code.textContent = secret;
   const copy = document.createElement("button");
   copy.type = "button"; copy.textContent = "نسخ السر";
   copy.onclick = async () => {
-    await navigator.clipboard.writeText(secret);
-    copy.textContent = "اتنسخ ✓ احفظه دلوقتي";
+    try {
+      await navigator.clipboard.writeText(secret);
+      copy.textContent = "اتنسخ ✓ احفظه دلوقتي بره الغرفة";
+    } catch (_) { copy.textContent = "النسخ التلقائي فشل — حدد السر وانسخه يدويًا"; }
   };
-  out.append(copy);
+  out.append(code, document.createElement("br"), copy);
 }
 $("inboxRotateBtn").onclick = async () => {
-  if (!confirm("تدوير السر هيبطل السر القديم، والعناصر القديمة المستنية مش هتتتحقق بالسر الجديد (لسه تقدر تسحبها وتأكدها من هنا بالجلسة). أكمل؟")) return;
+  if (!confirm("تدوير السر هيبطل السر القديم، والعناصر القديمة المستنية مش هتتتحقق بالسر الجديد (لسه تقدر تسحبها وتأكدها من هنا بالجلسة). أكمل؟")) {
+    inboxSecretBox("اتلغى التدوير، السر القديم زي ما هو.");
+    return;
+  }
+  const btn = $("inboxRotateBtn");
+  btn.disabled = true;
+  inboxSecretBox("جاري تدوير السر…");
   try {
     const r = await pushCall("inbox_enable", { rotate: true });
     if (r.secret) showInboxSecret(r.secret, "اتدوّر ✓");
-    else $("inboxState").textContent = "التدوير ما رجعش سر جديد.";
-  } catch (err) { $("inboxState").textContent = `ما اتدوّرش: ${err.message}`; }
+    else inboxSecretBox("التدوير ما رجعش سر جديد — جرّب تاني، ولو اتكررت بلّغ ميرا.");
+  } catch (err) { inboxSecretBox(`ما اتدوّرش: ${err.message}`); }
+  finally { btn.disabled = false; }
 };
 async function ackInboxItems(ids, btn) {
   const r = await pushCall("inbox_ack", { ids });
