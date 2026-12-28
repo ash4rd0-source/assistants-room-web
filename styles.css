@@ -255,3 +255,8 @@ html[data-theme="dark"] .waiting-card{background:linear-gradient(90deg,#2E1065,#
 .msg-actions button{min-width:44px;min-height:44px}
 .back-hint{position:fixed;inset-inline:0;bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;width:max-content;max-width:calc(100vw - 32px);margin:auto;padding:12px 18px;border-radius:999px;background:#123c33;color:#fff;box-shadow:0 12px 32px #0004;font-weight:700;text-align:center}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.room-badge{display:inline-block;margin-top:4px;padding:3px 9px;border-radius:999px;font-size:.78rem;font-weight:700}
+.room-badge.public{background:#e7f4ee;color:#14532d}
+.room-badge.private{background:#f3e8ff;color:#581c87}
+@media (prefers-color-scheme:dark){.room-badge.public{background:#123c33;color:#b7f0d2}.room-badge.private{background:#3b2160;color:#e9d5ff}}

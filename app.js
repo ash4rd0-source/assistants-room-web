@@ -588,8 +588,15 @@ function selectRoom(room) {
   const subtitle = $("roomSubtitle");
   if (subtitle) {
     subtitle.textContent = room === "general"
-      ? "كل الفريق هنا · نادِ المساعد باسمه"
-      : `خاصة بين أشرف و${room} · الرد هنا يوصله مباشرة`;
+      ? "عامة · الكل شايف · نادِ المساعد باسمه"
+      : `خاصة · أنت و${room} بس · الرد هنا يوصله مباشرة`;
+    subtitle.className = room === "general" ? "room-badge public" : "room-badge private";
+  }
+  const composer = $("messageText");
+  if (composer) {
+    composer.placeholder = room === "general"
+      ? "اكتب للفريق… ونادِ المساعد باسمه"
+      : `اكتب لـ${room} بس…`;
   }
   restoreDraft(room);
   renderRooms(); renderMessages(); updateTitle(); navPush({ view: "chat", room }); showView("chat");
