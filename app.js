@@ -1,4 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createNavStack } from "./nav-core.js";
 import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, waitingJobs, isStale, canVerify, canEditJob, canChangePlan, dailySummary, summaryLine } from "./jobs-core.js";
 
 const cfg = window.ROOM_CONFIG;
@@ -11,6 +12,43 @@ const state = {
   unread: new Map(), seenNotifications: new Set(), subscribed: false, starting: false,
   jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false
 };
+// الرجوع: شاشة شاشة جوه الغرفة (تاريخ المتصفح + مكدّس)، والخروج من الرئيسية بس.
+const navStack = createNavStack({ view: "home" });
+let applyingNav = false;
+function navPush(entry) {
+  if (applyingNav) return;
+  if (navStack.push(entry)) { try { history.pushState({ roomNav: entry }, ""); } catch (_) {} }
+}
+function applyNav(entry) {
+  applyingNav = true;
+  try {
+    if (entry.view === "chat") selectRoom(entry.room || "general");
+    else {
+      if (entry.view === "jobs") { state.selectedJob = entry.job || null; renderJobs(); }
+      showView(entry.view);
+    }
+  } finally { applyingNav = false; }
+}
+// زرار رجوع أندرويد/المتصفح: true لو رجعنا شاشة جوه، false لو في الرئيسية
+let suppressPop = false;
+window.handleBack = () => {
+  const prev = navStack.back();
+  if (!prev) return false;
+  applyNav(prev);
+  // استهلك خطوة التاريخ المقابلة عشان رجوع المتصفح ما يرجعش شاشتين
+  suppressPop = true;
+  try { history.back(); } catch (_) { suppressPop = false; }
+  return true;
+};
+window.addEventListener("popstate", () => {
+  if (suppressPop) { suppressPop = false; return; }
+  // رجوع المتصفح نفسه: لو لسه في شاشات جوه، ارجع شاشة بدل ما تطلع
+  if (navStack.depth() > 1) {
+    const prev = navStack.back();
+    if (prev) applyNav(prev);
+  }
+});
+try { history.replaceState({ roomNav: { view: "home" } }, ""); } catch (_) {}
 const roomPrefix = (room) => room === "general" ? "" : `【غرفة ${room}】 `;
 const messageRoom = (body = "") => {
   const m = body.match(/^【غرفة ([^】]+)】\s*/);
@@ -146,6 +184,7 @@ function updateTitle() {
   document.title = total ? `(${total}) غرفة المساعدين` : "غرفة المساعدين";
 }
 function showView(name) {
+  if (name !== "chat") navPush({ view: name, job: name === "jobs" ? state.selectedJob : null });
   for (const id of ["homeView","jobsView","assistantsView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
   if (name === "admin" && state.me?.is_owner && !$("adminList").children.length) loadAdmin();
   window.scrollTo(0, 0);
@@ -180,7 +219,7 @@ function renderMessages() {
 function selectRoom(room) {
   state.room = room; state.unread.delete(room);
   $("roomTitle").textContent = room === "general" ? "الغرفة العامة" : `غرفة ${room}`;
-  renderRooms(); renderMessages(); updateTitle(); showView("chat");
+  renderRooms(); renderMessages(); updateTitle(); navPush({ view: "chat", room }); showView("chat");
 }
 async function loadData() {
   const [{ data: me, error: meError }, { data: assistants }, { data: messages }] = await Promise.all([
@@ -310,7 +349,7 @@ document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
   if (b.dataset.open === "general") selectRoom("general");
   else showView(b.dataset.open);
 });
-document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { renderRooms(); showView("home"); });
+document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { if (!window.handleBack()) { renderRooms(); showView("home"); } });
 $("addAssistantForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
@@ -574,6 +613,7 @@ function renderPerms() {
   }));
 }
 async function selectJob(id) {
+  if (id && id !== state.selectedJob) navPush({ view: "jobs", job: id });
   state.selectedJob = id;
   const [{ data: steps }, { data: updates }] = await Promise.all([
     supabase.from("work_steps").select("*").eq("item_id", id).order("position"),
