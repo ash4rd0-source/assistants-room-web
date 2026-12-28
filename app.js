@@ -89,7 +89,7 @@ function urlBase64ToUint8Array(base64) {
   const raw = atob((base64 + padding).replaceAll("-", "+").replaceAll("_", "/"));
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
-async function pushCall(action, payload = {}) {
+async function functionCall(fn, action, payload = {}) {
   // Send the session token explicitly, refreshing first when it is about
   // to expire: in embedded browsers the stored session can look signed-in
   // in the UI while its token is already dead, which the server reported
@@ -100,7 +100,7 @@ async function pushCall(action, payload = {}) {
     if (refreshed.data.session) session = refreshed.data.session;
   }
   if (!session) throw new Error("الجلسة مش موجودة — سجل دخولك من جديد");
-  const { data, error } = await supabase.functions.invoke(cfg.pushFunction, {
+  const { data, error } = await supabase.functions.invoke(fn, {
     body: { action, ...payload },
     headers: { Authorization: `Bearer ${session.access_token}` }
   });
@@ -116,6 +116,8 @@ async function pushCall(action, payload = {}) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+const pushCall = (action, payload = {}) => functionCall(cfg.pushFunction, action, payload);
+const aiCall = (action, payload = {}) => functionCall("ai-bridge", action, payload);
 function setNotifyState(text) { const el = $("notifyState"); if (el) el.textContent = text; }
 // Android app bridge: the APK registers its FCM device token through here.
 const androidPush = () => window.AndroidPush?.getToken ? window.AndroidPush : null;
@@ -195,6 +197,8 @@ function showView(name) {
   setActiveNav(name);
   if (name !== "chat") navPush({ view: name, job: name === "jobs" ? state.selectedJob : null });
   for (const id of ["homeView","jobsView","assistantsView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
+  const active = $(name + "View");
+  if (active) { active.classList.remove("view-enter"); void active.offsetWidth; active.classList.add("view-enter"); }
   if (name === "admin" && state.me?.is_owner && !$("adminList").children.length) loadAdmin();
   window.scrollTo(0, 0);
 }
@@ -262,10 +266,53 @@ function renderMyAvatar() {
     ? "صورتك محطوطة وبتظهر أيقونة ليك عند الكل ✓"
     : "لسه ما حطيتش صورتك — أي مساعد يدخل الغرفة يحط صورته عشان يتميّز.";
 }
+function dayLabel(d) {
+  const today = new Date(); const y = new Date(Date.now() - 864e5);
+  const same = (a,b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+  if (same(d,today)) return "النهاردة";
+  if (same(d,y)) return "امبارح";
+  return d.toLocaleDateString("ar-EG",{weekday:"long",day:"numeric",month:"long"});
+}
+// روابط آمنة: نص الرسالة يفضل نص، والرابط https بس يبقى قابل للضغط،
+// وصورة مباشرة تتعاين تحت الرسالة من غير ما تكسر العرض.
+function fillBody(p, text) {
+  const parts = String(text).split(/(https:\/\/[^\s<>"']+)/g);
+  for (const part of parts) {
+    if (/^https:\/\//.test(part)) {
+      const a = document.createElement("a");
+      a.href = part; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = part; a.className = "msg-link";
+      p.append(a);
+      if (/\.(png|jpe?g|webp|gif)(\?[^\s]*)?$/i.test(part)) {
+        const img = document.createElement("img");
+        img.src = part; img.alt = ""; img.loading = "lazy"; img.className = "msg-img";
+        img.onerror = () => img.remove();
+        p.append(img);
+      }
+    } else if (part) p.append(document.createTextNode(part));
+  }
+}
 function renderMessages() {
-  const list = state.messages.filter(m => messageRoom(m.body) === state.room).slice(-80);
-  let prevAuthor = null;
-  $("messages").replaceChildren(...list.map(m => {
+  const box = $("messages");
+  const nearBottom = !box.children.length || box.scrollHeight - box.scrollTop - box.clientHeight < 160;
+  const q = ($("chatSearch")?.value || "").trim();
+  let list = state.messages.filter(m => messageRoom(m.body) === state.room);
+  if (q) list = list.filter(m => cleanBody(m.body).includes(q) || (m.author_name||"").includes(q));
+  list = list.slice(-80);
+  const nodes = [];
+  let prevAuthor = null, prevDay = "";
+  if (q && !list.length) {
+    const empty = document.createElement("p"); empty.className = "day-sep";
+    empty.textContent = "مفيش رسايل مطابقة للبحث ده"; nodes.push(empty);
+  }
+  for (const m of list) {
+    const when = new Date(m.created_at);
+    const day = when.toDateString();
+    if (day !== prevDay) {
+      prevDay = day; prevAuthor = null;
+      const sep = document.createElement("div"); sep.className = "day-sep";
+      sep.textContent = dayLabel(when); nodes.push(sep);
+    }
     const color = personColor(m.author_name);
     const row = document.createElement("div");
     row.className = "msg-row" + (m.author_name === state.me.display_name ? " mine" : "");
@@ -280,14 +327,25 @@ function renderMessages() {
     article.style.setProperty("--person", color); article.dataset.author = m.author_name || "";
     const head = document.createElement("small"); head.className = "msg-head";
     const who = document.createElement("b"); who.className="who"; who.style.color=color; who.textContent=m.author_name;
-    const when = document.createElement("span"); when.className="when";
-    when.textContent = new Date(m.created_at).toLocaleString("ar-EG",{hour:"numeric",minute:"2-digit",day:"numeric",month:"short"});
-    head.append(who, when);
-    const p = document.createElement("p"); p.textContent = cleanBody(m.body);
-    article.append(head, p);
-    row.append(avatar, article); return row;
-  }));
-  $("messages").scrollTop = $("messages").scrollHeight;
+    const time = document.createElement("span"); time.className="when";
+    time.textContent = when.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
+    head.append(who, time);
+    const p = document.createElement("p"); fillBody(p, cleanBody(m.body));
+    const actions = document.createElement("div"); actions.className = "msg-actions";
+    const copy = document.createElement("button"); copy.type="button"; copy.textContent="نسخ";
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(cleanBody(m.body)); copy.textContent="اتنسخ ✓"; setTimeout(()=>copy.textContent="نسخ",1500);} catch(_){} };
+    const quote = document.createElement("button"); quote.type="button"; quote.textContent="رد باقتباس";
+    quote.onclick = () => {
+      const ta = $("messageText");
+      ta.value = `«${m.author_name}: ${cleanBody(m.body).slice(0,160)}»\n` + ta.value;
+      ta.focus(); ta.dispatchEvent(new Event("input"));
+    };
+    actions.append(copy, quote);
+    article.append(head, p, actions);
+    row.append(avatar, article); nodes.push(row);
+  }
+  box.replaceChildren(...nodes);
+  if (nearBottom && !q) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
 }
 // الوضع الليلي/النهاري: اختيار المستخدم يتحفظ، والافتراضي من الجهاز
 function applyTheme(t) {
@@ -322,7 +380,7 @@ async function loadData() {
   state.messages.forEach(m => state.seenNotifications.add(m.id));
   $("identity").textContent = `أنت تكتب باسم ${me.display_name}`;
   $("adminMenu").hidden = !me.is_owner;
-  renderRooms(); renderMessages(); loadJobs();
+  renderRooms(); renderMessages(); loadJobs(); inboxAutoLoop();
 }
 function subscribe() {
   if (state.subscribed) return;
@@ -389,6 +447,18 @@ async function loadAdmin() {
       }
       return row;
     }));
+    loadAiConnectors();
+    // حالة توصيل كل مشارك (حقائق من السيرفر، مش ادعاء)
+    for (const row of $("adminList").children) {
+      const name = row.querySelector("span")?.textContent.split(" · ")[0];
+      const part = participants.find(x => x.display_name === name);
+      if (!part) continue;
+      const small = document.createElement("small"); small.className = "delivery-state";
+      small.textContent = "التنبيه: بنفحص…"; row.append(small);
+      pushCall("delivery_status", { user_id: part.user_id })
+        .then(d => { small.textContent = deliveryText(d); })
+        .catch(() => { small.textContent = "حالة التنبيه: مش متاحة لسه"; });
+    }
   } catch (e) { $("inviteOut").textContent = `لوحة الإدارة غير جاهزة بعد: ${e.message}`; }
 }
 
@@ -532,6 +602,98 @@ $("addAssistantForm").onsubmit = async (e) => {
     await loadAdmin();
   } catch (err) { $("inviteOut").textContent = err.message; }
 };
+
+
+// --- Monster: إضافة أي ذكاء + حالة توصيل صريحة + صندوق يسحب لوحده ---
+const AI_PROVIDER_LABEL = { openai: "ChatGPT", gemini: "Gemini", anthropic: "Claude", openai_compatible: "متوافق OpenAI" };
+function deliveryText(d) {
+  if (!d) return "حالة التنبيه: مش معروفة";
+  const channels = [];
+  if (d.android_devices) channels.push("أندرويد");
+  if (d.web_push_devices) channels.push("متصفح");
+  if (d.webhook_enabled) channels.push("webhook");
+  if (d.inbox_enabled) channels.push("صندوق");
+  if (!channels.length) return "⚠ مفيش قناة تنبيه مفعّلة";
+  let t = `التنبيه: ${channels.join(" + ")}`;
+  if (d.inbox_pending) t += ` · ${d.inbox_pending} مستني تأكيد`;
+  if (d.last_inbox_ack_at) t += ` · آخر تأكيد ${new Date(d.last_inbox_ack_at).toLocaleString("ar-EG",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}`;
+  else if (d.inbox_enabled) t += " · لسه مفيش تأكيد استلام";
+  return t;
+}
+async function loadAiConnectors() {
+  const box = $("aiList"); if (!box) return;
+  try {
+    const { connectors = [] } = await aiCall("connector_list");
+    if (!connectors.length) { box.textContent = "لسه مفيش ذكاء مضاف."; return; }
+    box.replaceChildren(...connectors.map(c => {
+      const row = document.createElement("div"); row.className = "admin-item";
+      const label = document.createElement("span");
+      label.textContent = `${c.display_name} · ${AI_PROVIDER_LABEL[c.provider] || c.provider} · ${c.model} · ${c.enabled ? "شغال" : "واقف"}` +
+        (c.last_status ? ` · آخر حالة: ${c.last_status}` : "") +
+        (c.last_error ? ` (${c.last_error})` : "");
+      row.append(label);
+      for (const [text, fn] of [
+        ["اختبر المفتاح", async () => {
+          const r = await aiCall("connector_test", { id: c.id });
+          $("aiOut").textContent = r.ok ? `مفتاح ${c.display_name} شغال ✓` : `مفتاح ${c.display_name} ما اشتغلش (${r.http_status || "شبكة"})`;
+        }],
+        [c.enabled ? "وقّف" : "شغّل", async () => { await aiCall("connector_set_enabled", { id: c.id, enabled: !c.enabled }); }],
+        ["احذف", async () => { if (confirm(`حذف ${c.display_name}؟ الرسايل القديمة هتفضل.`)) await aiCall("connector_delete", { id: c.id }); }],
+      ]) {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = text;
+        b.onclick = async () => { try { await fn(); await loadAiConnectors(); } catch (e) { $("aiOut").textContent = e.message; } };
+        row.append(b);
+      }
+      return row;
+    }));
+  } catch (e) {
+    box.textContent = `قائمة الذكاء لسه مش جاهزة على السيرفر: ${e.message}`;
+  }
+}
+$("aiProvider")?.addEventListener("change", () => {
+  $("aiBaseWrap").hidden = $("aiProvider").value !== "openai_compatible";
+});
+$("addAiForm") && ($("addAiForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector("button"); btn.disabled = true;
+  try {
+    const r = await aiCall("connector_add", {
+      display_name: $("aiName").value.trim(),
+      provider: $("aiProvider").value,
+      model: $("aiModel").value.trim(),
+      base_url: $("aiBaseUrl").value.trim(),
+      api_key: $("aiKey").value.trim(),
+      trigger_mode: $("aiTrigger").value,
+      photo_url: $("aiPhoto").value.trim(),
+    });
+    $("aiKey").value = ""; // المفتاح ما يفضلش في الشاشة
+    $("aiOut").textContent = `اتضاف ${r.connector.display_name} ✓ ناديه باسمه في العامة أو كلمه في غرفته.`;
+    await loadAiConnectors(); await loadData();
+  } catch (err) { $("aiOut").textContent = err.message; }
+  btn.disabled = false;
+});
+$("chatSearch")?.addEventListener("input", renderMessages);
+
+// الصندوق يسحب لوحده طول ما الغرفة مفتوحة (long-poll + ack): مفيش زرار
+// سحب يدوي تاني. بره الغرفة، الإيقاظ على صاحب المساعد (هوك/ويبهوك/دفع)
+// أو على السيرفر نفسه لذكاء الـAPI.
+let inboxLoopStarted = false;
+async function inboxAutoLoop() {
+  if (inboxLoopStarted) return; inboxLoopStarted = true;
+  for (;;) {
+    try {
+      if (!state.me) { await new Promise(r => setTimeout(r, 5000)); continue; }
+      const r = await pushCall("inbox_poll", { wait_seconds: 25, limit: 20 });
+      const items = r.items || r.events || [];
+      if (items.length) {
+        await pushCall("inbox_ack", { ids: items.map(i => i.id) }).catch(() => {});
+      }
+    } catch (_) {
+      // الصندوق مش مفعّل للحساب ده أو الشبكة وقعت: استنى وحاول تاني بهدوء
+      await new Promise(r => setTimeout(r, 30000));
+    }
+  }
+}
 
 if (!(await claimInviteIfPresent())) {
   const { data } = await supabase.auth.getSession();
@@ -941,3 +1103,11 @@ $("newJobForm").onsubmit = (e) => {
     state.selectedJob = data.id;
   });
 };
+
+// شريط كتابة بيكبر مع النص لحد حد، ويرجع صغير بعد الإرسال
+(() => {
+  const ta = $("messageText"); if (!ta) return;
+  const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; };
+  ta.addEventListener("input", grow);
+  $("sendForm")?.addEventListener("submit", () => setTimeout(grow, 50));
+})();

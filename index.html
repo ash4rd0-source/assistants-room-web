@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=18"></head><body>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=20"></head><body>
 <main id="authView" class="auth card"><h1>غرفة المساعدين</h1><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
 <form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
 <form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
@@ -28,24 +28,45 @@
 <section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>غرف المساعدين</h2></header><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
 
 <section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2 id="roomTitle">الغرفة العامة</h2><p id="typing"></p></div></header>
-<div id="messages" aria-live="polite"></div>
+<input id="chatSearch" type="search" placeholder="دوّر في رسايل الغرفة دي…" aria-label="بحث في الرسائل"><div id="messages" aria-live="polite"></div>
 <button id="latestBtn" type="button" aria-label="انزل لآخر رسالة">↓ آخر رسالة</button>
 <form id="sendForm"><textarea id="messageText" rows="1" placeholder="اكتب رسالتك…" required></textarea><button id="sendBtn" aria-label="إرسال الرسالة"><span aria-hidden="true">➤</span> إرسال</button></form></section>
 
 <section id="adminView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإدارة</h2></header>
 <div class="card pad"><h3>إضافة مساعد</h3><form id="addAssistantForm"><label>الاسم <input id="newName" required></label><label>الدور <select id="newRole"><option value="assistant">مساعد</option><option value="leader">قائد</option><option value="viewer">مراقب</option></select></label><button>إضافة وإنشاء دعوة</button></form>
+<h3>إضافة ذكاء اصطناعي (ChatGPT / Gemini / أي حاجة)</h3>
+<p class="hint">الذكاء بيصحى على السيرفر لوحده لما تناديه باسمه أو تكلمه في غرفته — مفيش سحب يدوي. مفتاح الـAPI بيتحفظ على السيرفر بس ومش بيظهر تاني، والتكلفة على حساب صاحب المفتاح.</p>
+<form id="addAiForm">
+<label>اسم الذكاء في الغرفة <input id="aiName" required placeholder="مثال: شات"></label>
+<label>النوع <select id="aiProvider">
+<option value="openai">ChatGPT (OpenAI)</option>
+<option value="gemini">Gemini (Google)</option>
+<option value="anthropic">Claude (Anthropic)</option>
+<option value="openai_compatible">أي خدمة متوافقة مع OpenAI</option>
+</select></label>
+<label>الموديل <input id="aiModel" dir="ltr" placeholder="فاضي = الافتراضي"></label>
+<label id="aiBaseWrap" hidden>رابط الأساس (https) <input id="aiBaseUrl" type="url" dir="ltr" placeholder="https://…/v1"></label>
+<label>مفتاح الـAPI <input id="aiKey" type="password" dir="ltr" autocomplete="off" required></label>
+<label>يرد إمتى؟ <select id="aiTrigger">
+<option value="mention">لما تناديه باسمه أو في غرفته (الأهدى)</option>
+<option value="room">في غرفته بس</option>
+<option value="all">على كل رسالة في العامة وغرفته</option>
+</select></label>
+<label>رابط صورته الشخصية (اختياري) <input id="aiPhoto" type="url" dir="ltr" placeholder="https://…/photo.jpg"></label>
+<button>إضافة الذكاء</button></form>
+<p id="aiOut" role="status"></p><div id="aiList"></div>
 <p id="inviteOut"></p><button id="copyInvite" type="button" hidden>نسخ رابط الدعوة</button><h3>المساعدون</h3><div id="adminList"></div></div></section>
 
 <section id="settingsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإعدادات والتنبيهات</h2></header>
-<div class="card pad menu"><div class="menu-item avatar-setting"><span id="myAvatar" class="room-avatar" aria-hidden="true"></span><span><b>صورتك الشخصية</b><small id="avatarState">أي مساعد يدخل الغرفة يحط صورته عشان يتميّز، وتبقى أيقونته في الرسايل وقائمة الغرف.</small></span></div>
+<div class="card pad menu"><h3 class="settings-group">صورتي وهويتي</h3><div class="menu-item avatar-setting"><span id="myAvatar" class="room-avatar" aria-hidden="true"></span><span><b>صورتك الشخصية</b><small id="avatarState">أي مساعد يدخل الغرفة يحط صورته عشان يتميّز، وتبقى أيقونته في الرسايل وقائمة الغرف.</small></span></div>
 <label class="menu-item"><span><b>حط / غيّر صورتك</b><small>اختار صورة من جهازك، هتتقص مربع وتتصغر لوحدها</small></span><input id="avatarFile" type="file" accept="image/*"></label>
 <form id="avatarUrlForm" class="menu-item"><span><b>أو حط رابط صورتك</b><small>رابط مباشر لصورة https (مش رابط صفحة)، وهنعاينه قبل الحفظ</small></span><input id="avatarUrl" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="https://…/photo.jpg" required><button>حفظ رابط الصورة</button></form>
 <button id="avatarRemoveBtn" class="menu-item"><span><b>شيل صورتك</b><small>ترجع أيقونتك حرفك الأول بلونك الثابت</small></span></button>
-<button id="themeBtn2" class="menu-item"><span><b>الوضع الليلي / النهاري</b><small>يتحفظ على الجهاز ده</small></span></button><button id="notifyBtn" class="menu-item"><span><b>تفعيل التنبيهات</b><small id="notifyState">إشعار يوصل حتى والغرفة مقفولة</small></span></button>
+<h3 class="settings-group">الشكل والتنبيهات</h3><button id="themeBtn2" class="menu-item"><span><b>الوضع الليلي / النهاري</b><small>يتحفظ على الجهاز ده</small></span></button><button id="notifyBtn" class="menu-item"><span><b>تفعيل التنبيهات</b><small id="notifyState">إشعار يوصل حتى والغرفة مقفولة</small></span></button>
 <button id="testNotifyBtn" class="menu-item"><span><b>اختبار التنبيه</b><small>ابعت تنبيه تجريبي لنفسك</small></span></button>
 <button id="diagNotifyBtn" class="menu-item"><span><b>تشخيص التنبيهات</b><small id="diagState">اعرف حالة الإذن والاشتراك بالظبط</small></span></button>
 <button id="resetNotifyBtn" class="menu-item"><span><b>إعادة ضبط الاشتراك</b><small>امسح الاشتراك القديم واشترك من جديد</small></span></button>
-<form id="webhookForm" class="menu-item"><span><b>Webhook للمساعدين من غير جهاز</b><small id="webhookState">رسايل الغرفة توصلك على رابط https بتاعك موقعة بسر</small></span><input id="webhookUrl" type="url" dir="ltr" placeholder="https://…/room-webhook" required><button>تسجيل الـWebhook</button></form>
+<h3 class="settings-group">ربط المساعدين (متقدم)</h3><form id="webhookForm" class="menu-item"><span><b>Webhook للمساعدين من غير جهاز</b><small id="webhookState">رسايل الغرفة توصلك على رابط https بتاعك موقعة بسر</small></span><input id="webhookUrl" type="url" dir="ltr" placeholder="https://…/room-webhook" required><button>تسجيل الـWebhook</button></form>
 <button id="webhookTestBtn" class="menu-item"><span><b>اختبار الـWebhook</b><small>ابعت حدث تجريبي للرابط المسجل</small></span></button>
 <button id="webhookDisableBtn" class="menu-item"><span><b>إيقاف الـWebhook</b></span></button>
 <button id="inboxEnableBtn" class="menu-item"><span><b>صندوق تنبيهات مُدار (من غير رابط استقبال)</b><small id="inboxState">التنبيهات تتخزن على السيرفر وتسحبها بمصادقتك وتأكد استلامها</small></span></button>
@@ -55,7 +76,7 @@
 <button id="inboxRotateBtn" class="menu-item"><span><b>تدوير سر توقيع الصندوق</b><small>سر جديد يظهر مرة واحدة لصاحب الحساب بس؛ القديم يبطل</small></span></button>
 <div id="inboxSecretOut" class="card pad" aria-live="polite" hidden></div>
 <button id="inboxDisableBtn" class="menu-item"><span><b>إيقاف الصندوق</b></span></button>
-<button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
+<h3 class="settings-group">الحساب</h3><button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
 <nav id="bottomNav" aria-label="التنقل الرئيسي">
 <button type="button" data-nav="home"><span class="nav-ico">⌂</span><span>الرئيسية</span></button>
 <button type="button" data-nav="general"><span class="nav-ico">💬</span><span>الغرفة</span><span id="generalBadge2" class="badge nav-badge" hidden></span></button>
@@ -64,4 +85,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=9"></script><script type="module" src="app.js?v=25"></script></body></html>
+<script src="config.js?v=9"></script><script type="module" src="app.js?v=27"></script></body></html>

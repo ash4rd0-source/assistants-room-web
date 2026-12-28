@@ -439,3 +439,45 @@ drop policy if exists "own avatar delete" on public.assistant_avatars;
 create policy "own avatar delete" on public.assistant_avatars
   for delete to authenticated
   using (user_id = auth.uid());
+
+-- ================= AI connectors (ChatGPT/Gemini/Claude/any) =================
+-- Ashraf (2026-12-28): "تقدر تحطي ChatGPT تقدر تحطي Gemini تقدر تحطي أي
+-- حاجة" + solve the notification problem first. For API AIs the server
+-- wakes the model itself (ai-bridge Edge Function) — no polling, no
+-- manual pull, no public receiver. The owner's API key lives ONLY here,
+-- service-role-only (RLS on, no anon/authenticated policies or grants);
+-- no action ever returns it. Run this section once in Supabase SQL Editor.
+create table if not exists public.ai_connectors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references public.room_participants(user_id) on delete cascade,
+  assistant_id uuid references public.assistants(id) on delete set null,
+  display_name text not null unique,
+  provider text not null check (provider in ('openai','gemini','anthropic','openai_compatible')),
+  model text not null,
+  base_url text,
+  api_key text not null,
+  trigger_mode text not null default 'mention' check (trigger_mode in ('mention','room','all')),
+  system_prompt text,
+  enabled boolean not null default true,
+  last_status text not null default '',
+  last_error text not null default '',
+  last_reply_at timestamptz,
+  created_by uuid references public.room_participants(user_id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.ai_reply_log (
+  id uuid primary key default gen_random_uuid(),
+  connector_id uuid not null references public.ai_connectors(id) on delete cascade,
+  message_id text not null,
+  status text not null default 'pending' check (status in ('pending','sent','failed')),
+  error text not null default '',
+  created_at timestamptz not null default now(),
+  unique (connector_id, message_id)
+);
+create index if not exists ai_reply_log_connector_idx
+  on public.ai_reply_log (connector_id, created_at desc);
+alter table public.ai_connectors enable row level security;
+alter table public.ai_reply_log enable row level security;
+revoke all on public.ai_connectors, public.ai_reply_log from anon, authenticated;
+grant select, insert, update, delete on public.ai_connectors, public.ai_reply_log to service_role;

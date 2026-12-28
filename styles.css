@@ -147,3 +147,37 @@ html[data-theme="dark"] #sendForm{background:#1B2530}
 label.menu-item{cursor:pointer}
 #avatarUrlForm{flex-wrap:wrap}
 #avatarUrl{flex:1 1 220px;min-height:48px;font:inherit}
+
+/* --- Monster level 2026-12-28: سلاسة ونظام أعلى (معاينة قبل التثبيت) --- */
+:root{--radius:22px;--shadow:0 10px 34px #123c3314;--ease:cubic-bezier(.22,.9,.28,1)}
+.view-enter{animation:viewIn .28s var(--ease)}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.menu-item,.job-row,#bottomNav button,button{transition:transform .15s var(--ease),box-shadow .2s var(--ease),background .2s}
+.menu-item:active,.job-row:active{transform:scale(.985)}
+@media(hover:hover){.menu-item:hover{box-shadow:var(--shadow);transform:translateY(-1px)}}
+.card{box-shadow:var(--shadow)}
+.settings-group{margin:20px 4px 2px;font-size:15px;color:var(--muted);letter-spacing:.2px}
+.settings-group:first-child{margin-top:2px}
+#messages{scroll-behavior:smooth;overscroll-behavior:contain}
+.msg-row{animation:msgIn .22s var(--ease)}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#sendForm:focus-within{box-shadow:0 8px 28px #123c3326;border-color:var(--accent)}
+#messageText{resize:none;overflow-y:auto}
+.top{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#bottomNav{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+@media(prefers-reduced-motion:reduce){.view-enter,.msg-row{animation:none}*{transition:none!important;scroll-behavior:auto!important}}
+
+/* --- Monster: بحث، فواصل أيام، أفعال رسالة، منع فيض أفقي --- */
+html,body{overflow-x:hidden;max-width:100%}
+#chatSearch{margin:4px 2px 8px;border-radius:999px;min-height:48px}
+.day-sep{align-self:center;background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 14px;font-size:13px;font-weight:700}
+.msg-actions{display:flex;gap:6px;margin-top:6px;opacity:.0;transition:opacity .15s}
+.msg:hover .msg-actions,.msg:focus-within .msg-actions{opacity:1}
+@media(hover:none){.msg-actions{opacity:.75}}
+.msg-actions button{min-height:36px;padding:4px 12px;border-radius:999px;background:transparent;color:var(--muted);border:1px solid var(--line);font-size:13px}
+.msg-link{color:var(--accent);overflow-wrap:anywhere}
+.msg-img{display:block;max-width:min(320px,100%);border-radius:14px;margin-top:8px}
+.hint{color:var(--muted);font-size:14.5px;line-height:1.6}
+.delivery-state{flex-basis:100%;color:var(--muted);font-size:13.5px}
+.admin-item{min-width:0}.admin-item>span{min-width:0;overflow-wrap:anywhere}
+.menu-item input,.menu-item select{max-width:100%}
