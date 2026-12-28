@@ -1,6 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { createNavStack } from "./nav-core.js";
 import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, waitingJobs, isStale, canVerify, canEditJob, canChangePlan, dailySummary, summaryLine, liveTaskModel } from "./jobs-core.js";
+import { displayBody, formatAttachment, formatBytes, parseAttachments, validatePendingFiles } from "./attachments-core.js";
 
 const cfg = window.ROOM_CONFIG;
 const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
@@ -10,7 +11,8 @@ const $ = (id) => document.getElementById(id);
 const state = {
   user: null, me: null, assistants: [], messages: [], room: "general",
   unread: new Map(), seenNotifications: new Set(), subscribed: false, starting: false,
-  jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false, avatars: {}
+  jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false, avatars: {},
+  pendingAttachments: [], attachmentUrls: new Map()
 };
 // الرجوع: شاشة شاشة جوه الغرفة (تاريخ المتصفح + مكدّس)، والخروج من الرئيسية بس.
 const navStack = createNavStack({ view: "home" });
@@ -54,7 +56,8 @@ const messageRoom = (body = "") => {
   const m = body.match(/^【غرفة ([^】]+)】\s*/);
   return m ? m[1] : "general";
 };
-const cleanBody = (body = "") => body.replace(/^【غرفة [^】]+】\s*/, "");
+const cleanBody = (body = "") => displayBody(body.replace(/^【غرفة [^】]+】\s*/, ""));
+const textBody = (body = "") => parseAttachments(body.replace(/^【غرفة [^】]+】\s*/, "")).text;
 const rooms = () => ["general", ...state.assistants.map(a => a.name).filter(Boolean)];
 
 function setStatus(text) { $("authStatus").textContent = text; }
@@ -292,6 +295,134 @@ function fillBody(p, text) {
     } else if (part) p.append(document.createTextNode(part));
   }
 }
+
+// --- مرفقات: رفع خاص + معاينة صورة + تنزيل برابط مؤقت ---
+async function attachmentSignedUrl(meta, download = false) {
+  const key = `${meta.path}|${download ? "dl" : "view"}`;
+  if (!state.attachmentUrls.has(key)) {
+    state.attachmentUrls.set(key, pushCall("attachment_url", {
+      path: meta.path, name: meta.name, type: meta.type, download,
+    }).then((r) => r.url).catch((e) => {
+      state.attachmentUrls.delete(key); throw e;
+    }));
+  }
+  return state.attachmentUrls.get(key);
+}
+async function openAttachment(meta, btn) {
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = "بنجهز التنزيل…";
+  try {
+    const url = await attachmentSignedUrl(meta, true);
+    const a = document.createElement("a");
+    a.href = url; a.download = meta.name; a.rel = "noopener";
+    document.body.append(a); a.click(); a.remove();
+  } catch (e) {
+    $("attachStatus").textContent = `ما قدرناش ننزّل «${meta.name}»: ${e.message}`;
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+function renderAttachments(attachments) {
+  const wrap = document.createElement("div"); wrap.className = "msg-attachments";
+  for (const meta of attachments) {
+    if (meta.type.startsWith("image/") && meta.type !== "image/svg+xml") {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "msg-photo";
+      btn.title = `تنزيل ${meta.name}`;
+      const img = document.createElement("img");
+      img.alt = meta.name; img.loading = "lazy";
+      const cap = document.createElement("span"); cap.className = "photo-caption";
+      const nm = document.createElement("span"); nm.textContent = meta.name;
+      const sz = document.createElement("span"); sz.textContent = formatBytes(meta.size);
+      cap.append(nm, sz); btn.append(img, cap);
+      attachmentSignedUrl(meta).then((url) => { img.src = url; })
+        .catch(() => { img.remove(); nm.textContent = `🖼 ${meta.name} (المعاينة ما فتحتش — دوس للتنزيل)`; });
+      btn.onclick = () => openAttachment(meta, btn);
+      wrap.append(btn);
+    } else {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "msg-attachment";
+      const ico = document.createElement("span"); ico.className = "file-ico";
+      ico.textContent = meta.type === "application/pdf" ? "📕" : "📎";
+      const label = document.createElement("span");
+      const b = document.createElement("b"); b.textContent = meta.name;
+      const small = document.createElement("small");
+      small.textContent = `${formatBytes(meta.size)} · ${meta.type}`;
+      label.append(b, small);
+      const dl = document.createElement("span"); dl.className = "dl"; dl.textContent = "تنزيل ↓";
+      btn.append(ico, label, dl);
+      btn.onclick = () => openAttachment(meta, btn);
+      wrap.append(btn);
+    }
+  }
+  return wrap;
+}
+function renderAttachTray() {
+  const tray = $("attachTray"); if (!tray) return;
+  tray.hidden = !state.pendingAttachments.length;
+  tray.replaceChildren(...state.pendingAttachments.map((item, i) => {
+    const chip = document.createElement("div"); chip.className = "attach-chip";
+    if (item.file.type.startsWith("image/")) {
+      const img = document.createElement("img"); img.alt = ""; img.src = item.previewUrl;
+      chip.append(img);
+    } else {
+      const ico = document.createElement("span"); ico.className = "file-ico"; ico.textContent = "📎";
+      chip.append(ico);
+    }
+    const label = document.createElement("span");
+    const b = document.createElement("b"); b.textContent = item.file.name;
+    const small = document.createElement("small");
+    small.textContent = `${formatBytes(item.file.size)}${item.uploadedPath ? " · اترفع ✓" : ""}`;
+    label.append(b, small);
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.textContent = "شيل";
+    remove.onclick = () => {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      state.pendingAttachments.splice(i, 1); renderAttachTray();
+    };
+    chip.append(label, remove);
+    return chip;
+  }));
+}
+function addPendingFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  const problem = validatePendingFiles(files, state.pendingAttachments.map((x) => x.file));
+  if (problem) { $("attachStatus").textContent = problem; return; }
+  for (const file of files) {
+    state.pendingAttachments.push({
+      file,
+      previewUrl: file.type.startsWith("image/") ? URL.createObjectURL(file) : "",
+      uploadedPath: "",
+    });
+  }
+  $("attachStatus").textContent = "المرفقات جاهزة — دوس إرسال، أو اكتب معاها كلمة.";
+  renderAttachTray();
+}
+async function uploadPendingAttachments() {
+  const metas = [];
+  for (const item of state.pendingAttachments) {
+    if (!item.uploadedPath) {
+      $("attachStatus").textContent = `بنرفع «${item.file.name}»…`;
+      const signed = await pushCall("attachment_upload", {
+        name: item.file.name,
+        type: item.file.type || "application/octet-stream",
+        size: item.file.size,
+      });
+      const { error } = await supabase.storage.from(signed.bucket)
+        .uploadToSignedUrl(signed.path, signed.token, item.file, {
+          contentType: item.file.type || "application/octet-stream",
+        });
+      if (error) throw new Error(`رفع «${item.file.name}» فشل: ${error.message}`);
+      item.uploadedPath = signed.path;
+      renderAttachTray();
+    }
+    metas.push({
+      path: item.uploadedPath, name: item.file.name,
+      type: item.file.type || "application/octet-stream", size: item.file.size,
+    });
+  }
+  return metas;
+}
+
 function renderMessages() {
   const box = $("messages");
   const nearBottom = !box.children.length || box.scrollHeight - box.scrollTop - box.clientHeight < 160;
@@ -330,7 +461,9 @@ function renderMessages() {
     const time = document.createElement("span"); time.className="when";
     time.textContent = when.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
     head.append(who, time);
-    const p = document.createElement("p"); fillBody(p, cleanBody(m.body));
+    const parsed = parseAttachments(m.body.replace(/^【غرفة [^】]+】\s*/, ""));
+    const p = document.createElement("p"); fillBody(p, parsed.text);
+    if (!parsed.text) p.hidden = true;
     const actions = document.createElement("div"); actions.className = "msg-actions";
     const copy = document.createElement("button"); copy.type="button"; copy.textContent="نسخ";
     copy.onclick = async () => { try { await navigator.clipboard.writeText(cleanBody(m.body)); copy.textContent="اتنسخ ✓"; setTimeout(()=>copy.textContent="نسخ",1500);} catch(_){} };
@@ -341,7 +474,9 @@ function renderMessages() {
       ta.focus(); ta.dispatchEvent(new Event("input"));
     };
     actions.append(copy, quote);
-    article.append(head, p, actions);
+    article.append(head, p);
+    if (parsed.attachments.length) article.append(renderAttachments(parsed.attachments));
+    article.append(actions);
     row.append(avatar, article); nodes.push(row);
   }
   box.replaceChildren(...nodes);
@@ -479,23 +614,43 @@ $("passwordForm").onsubmit = async (e) => {
   });
   if (error) setStatus(error.message);
 };
+$("attachFile").onchange = (e) => { addPendingFiles(e.target.files); e.target.value = ""; };
+$("messageText").addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); addPendingFiles(files); }
+});
+$("chatView").addEventListener("dragover", (e) => e.preventDefault());
+$("chatView").addEventListener("drop", (e) => {
+  const files = [...(e.dataTransfer?.files || [])];
+  if (files.length) { e.preventDefault(); addPendingFiles(files); }
+});
 $("sendForm").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("messageText").value.trim();
-  if (!text || !state.me) return;
+  if ((!text && !state.pendingAttachments.length) || !state.me) return;
   $("sendBtn").disabled = true;
-  const { data: inserted, error } = await supabase.from("messages").insert({
-    author_name: state.me.display_name, assistant_id: state.me.assistant_id,
-    body: roomPrefix(state.room) + text
-  }).select("id").single();
-  $("sendBtn").disabled = false;
-  if (error) $("typing").textContent = `ما اتبعتتش: ${error.message}`;
-  else {
-    $("messageText").value = ""; $("typing").textContent = ""; $("messageText").focus();
+  try {
+    const metas = await uploadPendingAttachments();
+    const bodyText = [text, ...metas.map(formatAttachment)].filter(Boolean).join("\n");
+    const { data: inserted, error } = await supabase.from("messages").insert({
+      author_name: state.me.display_name, assistant_id: state.me.assistant_id,
+      body: roomPrefix(state.room) + bodyText
+    }).select("id").single();
+    if (error) throw new Error(error.message);
+    for (const item of state.pendingAttachments) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    }
+    state.pendingAttachments = []; renderAttachTray();
+    $("messageText").value = ""; $("typing").textContent = "";
+    $("attachStatus").textContent = metas.length ? "اتبعتت بالمرفقات ✓" : "";
+    $("messageText").focus();
     // Ask server to push everyone else. Fire-and-forget; the DB webhook (if
     // configured) is the backstop and push_log dedupes double sends.
     if (inserted?.id) pushCall("notify", { message_id: inserted.id }).catch(() => {});
-  }
+  } catch (err) {
+    // النص والمرفقات يفضلوا مكانهم عشان يعيد المحاولة من غير ما يضيعوا
+    $("typing").textContent = `ما اتبعتتش: ${err.message}`;
+  } finally { $("sendBtn").disabled = false; }
 };
 $("notifyBtn").onclick = enablePush;
 $("testNotifyBtn").onclick = async () => {

@@ -36,8 +36,17 @@ export function validateBaseUrl(raw: unknown): string | null {
 
 export const roomOf = (body = "") =>
   body.match(/^【غرفة ([^】]+)】\s*/)?.[1] ?? "general";
-export const cleanBody = (body = "") =>
-  body.replace(/^【غرفة [^】]+】\s*/, "");
+export const cleanBody = (body = "") => body
+  .replace(/^【غرفة [^】]+】\s*/, "")
+  .split("\n")
+  .map((line) => {
+    if (!line.startsWith("【مرفق】")) return line;
+    try {
+      const meta = JSON.parse(line.slice("【مرفق】".length));
+      return `${String(meta.type || "").startsWith("image/") ? "🖼" : "📎"} ${String(meta.name || "مرفق").slice(0, 180)}`;
+    } catch (_) { return "📎 مرفق"; }
+  })
+  .join("\n").trim();
 
 // Should this connector wake for this message?
 // - never for its own messages, never for another AI connector's messages

@@ -37,7 +37,34 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const roomOf = (body = "") => body.match(/^【غرفة ([^】]+)】\s*/)?.[1] ?? "general";
-const cleanBody = (body = "") => body.replace(/^【غرفة [^】]+】\s*/, "");
+// Attachment marker lines carry storage metadata, never show them raw:
+// notifications/inbox/webhooks/AI see "📎 name" instead of the path JSON.
+const cleanBody = (body = "") => body
+  .replace(/^【غرفة [^】]+】\s*/, "")
+  .split("\n")
+  .map((line) => {
+    if (!line.startsWith("【مرفق】")) return line;
+    try {
+      const meta = JSON.parse(line.slice("【مرفق】".length));
+      return `${String(meta.type || "").startsWith("image/") ? "🖼" : "📎"} ${String(meta.name || "مرفق").slice(0, 180)}`;
+    } catch (_) { return "📎 مرفق"; }
+  })
+  .join("\n").trim();
+
+// --- Attachments (images/files) in a private bucket ---
+// The bucket is self-provisioned by this function (service role), like
+// push_config: no public URL ever exists. Uploads go through a signed
+// upload URL bound to "<user_id>/<uuid>-<name>"; downloads/previews get
+// a 10-minute signed URL only after checking the requester may see the
+// room of a message that references the path (or is the uploader).
+const ATTACH_BUCKET = "room-attachments";
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const ATTACH_PATH_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[A-Za-z0-9._-]{1,120}$/i;
+const safeAttachName = (name = "") =>
+  String(name).split(/[\\/]/).pop()!.trim().slice(0, 180) || "file";
+const storageAttachName = (name = "") =>
+  safeAttachName(name).normalize("NFKD").replace(/[^\w.-]+/g, "-")
+    .replace(/-+/g, "-").replace(/^[.-]+|[.-]+$/g, "").slice(-100) || "file";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -345,7 +372,23 @@ Deno.serve(async (req) => {
       deliverWebhooks(recipientIds, eventPayload),
       storeForRecipients(inboxStore, recipientIds, eventPayload)
     ]);
-    return { ...web, ...fcm, ...hooks, ...inbox };
+    // Wake API AIs (ChatGPT/Gemini/…) server-side: the bridge claims once
+    // per connector+message and ignores AI authors, so no reply loops.
+    // Fail-soft: a missing ai_connectors table must never break push.
+    let ai: any = {};
+    try {
+      const res = await fetch(`${url}/functions/v1/ai-bridge`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-secret": config.webhook_secret || "",
+        },
+        body: JSON.stringify({ type: "message", record: message }),
+        signal: AbortSignal.timeout(90000),
+      });
+      ai = await res.json().catch(() => ({}));
+    } catch (_) { ai = { ai_error: "bridge_unreachable" }; }
+    return { ...web, ...fcm, ...hooks, ...inbox, ...ai };
   }
 
   // --- DB webhook path (backstop if the sender's tab dies after insert) ---
@@ -514,6 +557,111 @@ Deno.serve(async (req) => {
       const result = await ackInbox(inboxStore, user.id, body.ids);
       if (!result) return json({ error: "معرّفات غير صالحة" }, 400);
       return json(result);
+    }
+    if (action === "delivery_status") {
+      // Facts, not claims: which wake channels exist for the caller (or,
+      // for the owner, for a named participant), what is still pending,
+      // and when the last ack/delivery actually happened. "Proven" in
+      // the UI means an ack/delivery timestamp exists — nothing more.
+      const targetId = me.is_owner && body.user_id ? String(body.user_id) : user.id;
+      const [push, fcm, hook, inboxSub, pending, lastAck, lastHook] =
+        await Promise.all([
+          admin.from("push_subscriptions").select("id", { count: "exact", head: true })
+            .eq("user_id", targetId),
+          admin.from("fcm_tokens").select("id", { count: "exact", head: true })
+            .eq("user_id", targetId),
+          admin.from("webhook_endpoints").select("enabled, updated_at")
+            .eq("user_id", targetId).maybeSingle(),
+          admin.from("inbox_subscriptions").select("enabled, updated_at")
+            .eq("user_id", targetId).maybeSingle(),
+          admin.from("notification_inbox").select("id", { count: "exact", head: true })
+            .eq("user_id", targetId).is("acked_at", null),
+          admin.from("notification_inbox").select("acked_at")
+            .eq("user_id", targetId).not("acked_at", "is", null)
+            .order("acked_at", { ascending: false }).limit(1).maybeSingle(),
+          admin.from("webhook_deliveries").select("status, created_at")
+            .eq("user_id", targetId)
+            .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        ]);
+      return json({
+        ok: true,
+        web_push_devices: push.count || 0,
+        android_devices: fcm.count || 0,
+        webhook_enabled: !!hook.data?.enabled,
+        inbox_enabled: !!inboxSub.data?.enabled,
+        inbox_pending: pending.count || 0,
+        last_inbox_ack_at: lastAck.data?.acked_at || null,
+        last_webhook_delivery: lastHook.data || null,
+      });
+    }
+    if (action === "attachment_upload") {
+      const name = safeAttachName(String(body.name || ""));
+      const type = String(body.type || "application/octet-stream").slice(0, 120);
+      const size = Number(body.size);
+      if (!/^[\w.+-]+\/[\w.+-]+$/.test(type) ||
+          !Number.isFinite(size) || size < 0 || size > MAX_ATTACHMENT_BYTES) {
+        return json({ error: "المرفق أكبر من 10 م.ب أو نوعه غير صالح" }, 400);
+      }
+      const { data: bucket } = await admin.storage.getBucket(ATTACH_BUCKET);
+      if (!bucket) {
+        const { error: bucketError } = await admin.storage.createBucket(
+          ATTACH_BUCKET, { public: false, fileSizeLimit: MAX_ATTACHMENT_BYTES });
+        if (bucketError && !/already exists/i.test(bucketError.message)) {
+          throw new Error(`تجهيز تخزين المرفقات فشل: ${bucketError.message}`);
+        }
+      }
+      const path = `${user.id}/${crypto.randomUUID()}-${storageAttachName(name)}`;
+      const { data: signed, error } = await admin.storage
+        .from(ATTACH_BUCKET).createSignedUploadUrl(path);
+      if (error || !signed?.token) {
+        throw new Error(`رابط الرفع ما اتعملش: ${error?.message || "unknown"}`);
+      }
+      return json({ ok: true, bucket: ATTACH_BUCKET, path, token: signed.token });
+    }
+    if (action === "attachment_url") {
+      const path = String(body.path || "");
+      if (!ATTACH_PATH_RE.test(path)) {
+        return json({ error: "مسار مرفق غير صالح" }, 400);
+      }
+      let metaName = safeAttachName(String(body.name || ""));
+      let metaType = String(body.type || "");
+      let allowed = path.startsWith(`${user.id}/`);
+      if (!allowed) {
+        // Find a message referencing this exact path and apply room rules:
+        // general = every participant; private = its assistant + owner.
+        const escaped = path.replace(/[%_\\]/g, "\\$&");
+        const { data: refs } = await admin.from("messages")
+          .select("body").ilike("body", `%${escaped}%`).limit(20);
+        for (const ref of refs || []) {
+          if (!(ref.body || "").includes(path)) continue;
+          const room = roomOf(ref.body || "");
+          if (room === "general" || room === me.display_name || me.is_owner) {
+            allowed = true;
+            for (const line of (ref.body || "").split("\n")) {
+              if (!line.startsWith("【مرفق】")) continue;
+              try {
+                const meta = JSON.parse(line.slice("【مرفق】".length));
+                if (meta.path === path) {
+                  metaName = safeAttachName(String(meta.name || metaName));
+                  metaType = String(meta.type || metaType);
+                }
+              } catch (_) { /* ignore malformed marker */ }
+            }
+            break;
+          }
+        }
+      }
+      if (!allowed) return json({ error: "المرفق ده مش في غرفة تقدر تشوفها" }, 403);
+      const forceDownload = body.download === true ||
+        !metaType.startsWith("image/") || metaType === "image/svg+xml" ||
+        metaType === "text/html";
+      const { data: signed, error } = await admin.storage
+        .from(ATTACH_BUCKET)
+        .createSignedUrl(path, 600, forceDownload ? { download: metaName } : undefined);
+      if (error || !signed?.signedUrl) {
+        throw new Error(`رابط المرفق ما اتعملش: ${error?.message || "unknown"}`);
+      }
+      return json({ ok: true, url: signed.signedUrl, expires_in: 600 });
     }
     if (action === "notify") {
       const { data: message } = await admin.from("messages")

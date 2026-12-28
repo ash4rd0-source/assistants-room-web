@@ -481,3 +481,22 @@ alter table public.ai_connectors enable row level security;
 alter table public.ai_reply_log enable row level security;
 revoke all on public.ai_connectors, public.ai_reply_log from anon, authenticated;
 grant select, insert, update, delete on public.ai_connectors, public.ai_reply_log to service_role;
+
+-- ================= Room attachments (images/files) =================
+-- Ashraf (2026-12-28): attachments must be uploadable in the room, so
+-- designs/files no longer need relaying through his main chat. Files live
+-- in a PRIVATE bucket; there is no public URL. The send-push Edge Function
+-- (service role) self-provisions the bucket on first upload, issues a
+-- signed upload URL bound to "<user_id>/<uuid>-<name>" (10 MB cap), and
+-- issues 10-minute signed download/preview URLs only to the uploader or
+-- to a participant who may see the room of a message referencing the
+-- path (general = all participants, private = its assistant + owner).
+-- The message body carries one metadata line per attachment:
+--   【مرفق】{"path":"...","name":"...","type":"...","size":123}
+-- No anon/authenticated storage policies are created: direct client
+-- access to the bucket stays denied; signed URLs are the only route.
+-- This insert is documentation/idempotence if the schema is run by hand;
+-- the function creates the bucket itself when missing.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('room-attachments', 'room-attachments', false, 10485760)
+on conflict (id) do nothing;
