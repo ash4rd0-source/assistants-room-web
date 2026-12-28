@@ -183,7 +183,16 @@ function updateTitle() {
   const total = [...state.unread.values()].reduce((a, b) => a + b, 0);
   document.title = total ? `(${total}) غرفة المساعدين` : "غرفة المساعدين";
 }
+function setActiveNav(name) {
+  const key = name === "chat" ? (state.room === "general" ? "general" : "assistants") : name;
+  document.querySelectorAll("[data-nav]").forEach(b => {
+    const on = b.dataset.nav === key;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+}
 function showView(name) {
+  setActiveNav(name);
   if (name !== "chat") navPush({ view: name, job: name === "jobs" ? state.selectedJob : null });
   for (const id of ["homeView","jobsView","assistantsView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
   if (name === "admin" && state.me?.is_owner && !$("adminList").children.length) loadAdmin();
@@ -192,6 +201,7 @@ function showView(name) {
 function renderRooms() {
   const generalCount = state.unread.get("general") || 0;
   $("generalBadge").hidden = !generalCount; $("generalBadge").textContent = generalCount;
+  const gb2 = $("generalBadge2"); if (gb2) { gb2.hidden = !generalCount; gb2.textContent = generalCount; }
   $("rooms").replaceChildren(...rooms().filter(room => room !== "general").map(room => {
     const b = document.createElement("button"); b.type = "button";
     b.className = "menu-item";
@@ -383,6 +393,10 @@ $("testNotifyBtn").onclick = async () => {
   } catch (e) { setNotifyState(`الاختبار فشل: ${e.message}`); }
 };
 $("signOutBtn").onclick = () => supabase.auth.signOut();
+document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
+  if (b.dataset.nav === "general") selectRoom("general");
+  else showView(b.dataset.nav);
+});
 document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
   if (b.dataset.open === "general") selectRoom("general");
   else showView(b.dataset.open);
@@ -630,6 +644,7 @@ function jobRow(job) {
 function renderJobs() {
   const badge = $("jobsBadge"), waiting = waitingJobs(state.jobs);
   if (badge) { badge.hidden = !waiting.length; badge.textContent = waiting.length; }
+  const jb2 = $("jobsBadge2"); if (jb2) { jb2.hidden = !waiting.length; jb2.textContent = waiting.length; }
   if (!$("jobsView") || $("jobsView").hidden && !state.jobsReady) { /* still update lists below */ }
   $("jobsSummary").textContent = state.jobsReady
     ? `ملخص النهاردة: ${summaryLine(dailySummary(state.jobs))}`

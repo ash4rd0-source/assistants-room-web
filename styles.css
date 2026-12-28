@@ -65,3 +65,37 @@ html[data-theme="dark"] .msg[data-author="أشرف"]{--person:#F59E0B;--person-n
 .msg p{font-size:16.5px;line-height:1.5}
 .msg-head .when{font-size:11px}
 #messages{gap:12px}
+
+
+/* --- شكل أندرويد مظبوط: تنقل سفلي ثابت، لمس 48+، مساحات مريحة --- */
+:root{--nav-h:68px}
+body{-webkit-tap-highlight-color:transparent}
+.app{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
+.view{padding:16px 16px 24px;min-height:auto}
+.top{position:sticky;top:0;z-index:4;background:var(--bg);padding:10px 0;margin:-6px 0 14px;min-height:56px}
+.top h1{font-size:24px}.top h2{font-size:21px}
+button{min-height:48px;border-radius:14px}
+input,select,textarea{min-height:52px;font-size:16px;border-radius:14px;padding:13px 14px}
+.menu{gap:12px}
+.menu-item{min-height:64px;padding:16px;border-radius:18px;font-size:16px}
+.menu-item b{font-size:17px}.menu-item small{font-size:13.5px;line-height:1.45}
+.card{border-radius:20px}.pad{padding:18px}
+.job-row{min-height:56px;padding:13px 14px;border-radius:14px}
+#bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px #00000014}
+#bottomNav button{position:relative;background:transparent;color:var(--muted);min-height:56px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12.5px;padding:6px 2px}
+#bottomNav button.active{color:var(--accent);background:#14665318;font-weight:700}
+html[data-theme="dark"] #bottomNav button.active{background:#2ea88a26}
+.nav-ico{font-size:21px;line-height:1}
+.nav-badge{position:absolute;top:4px;inset-inline-end:calc(50% - 24px);font-size:11px;min-width:20px;text-align:center}
+.chat{height:calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom));padding:10px 12px 0}
+#messages{padding:8px 2px 14px}
+#sendForm{grid-template-columns:1fr auto;gap:10px;padding:10px 0 12px}
+#messageText{min-height:52px;border-radius:26px;padding:14px 16px}
+#sendBtn{min-height:52px;min-width:84px;border-radius:26px;font-weight:700}
+#latestBtn{bottom:calc(var(--nav-h) + 84px)}
+.auth{margin-top:6vh;border-radius:24px;padding:24px 20px}
+.auth button{width:100%;min-height:54px;font-size:16px;font-weight:700}
+@media(min-width:900px){
+ #bottomNav{left:50%;right:auto;transform:translateX(-50%);width:min(640px,94vw);bottom:14px;border:1px solid var(--line);border-radius:22px;padding-bottom:6px}
+ .chat{height:calc(100dvh - var(--nav-h) - 28px)}
+}
