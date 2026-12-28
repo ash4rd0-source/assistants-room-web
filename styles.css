@@ -181,3 +181,12 @@ html,body{overflow-x:hidden;max-width:100%}
 .delivery-state{flex-basis:100%;color:var(--muted);font-size:13.5px}
 .admin-item{min-width:0}.admin-item>span{min-width:0;overflow-wrap:anywhere}
 .menu-item input,.menu-item select{max-width:100%}
+
+@media(max-width:600px){.msg-row{max-width:92%}.msg{padding:11px 13px}}
+#latestBtn[hidden]{display:none}
+
+/* Shape A live task card */
+.live-task{margin:10px 12px 0;padding:14px;border-radius:18px;background:var(--card,#fff);border:2px solid var(--accent,#2383e2);box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.live-task h3{margin:0 0 6px;font-size:17px}.live-task .lt-meta{opacity:.8;font-size:14px;line-height:1.7}
+.live-task .lt-bar{height:10px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden;margin:10px 0}.live-task .lt-bar i{display:block;height:100%;background:var(--accent,#2383e2)}
+.live-task .lt-actions{display:flex;gap:8px;flex-wrap:wrap}.live-task .lt-actions button{min-height:48px;padding:10px 16px;border-radius:14px;font-weight:700}

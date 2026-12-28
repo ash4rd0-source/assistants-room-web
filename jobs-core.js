@@ -82,3 +82,27 @@ export function summaryLine(s) {
   if (s.verifiedToday) parts.push(`${s.verifiedToday} خلصت واتحقق منها النهاردة`);
   return parts.length ? parts.join(" · ") : "مفيش شغل مفتوح النهاردة";
 }
+
+// Shape A: live task card above the conversation (not instead of it).
+// Picks the one job that needs a decision first (waiting, then blocked,
+// doing, new, reported-unverified); verified-done never shows.
+export function liveTaskModel(jobs, steps = []) {
+  const open = sortJobs((jobs || []).filter(isOpen));
+  const job = open[0] || null;
+  if (!job) return null;
+  const mine = (steps || []).filter((x) => !x.item_id || x.item_id === job.id);
+  const done = mine.filter((x) => String(x.status).startsWith("done")).length;
+  return {
+    job,
+    statusLabel: JOB_STATUSES[job.status] || job.status,
+    waiting: job.status === "waiting_reply",
+    waitingCount: waitingJobs(jobs || []).length,
+    stale: isStale(job),
+    stepsTotal: mine.length,
+    stepsDone: done,
+    progressPct: mine.length ? Math.round(done / mine.length * 100) : null,
+    actions: job.status === "waiting_reply"
+      ? ["approve", "edit", "open"]
+      : job.status === "done_reported" ? ["verify", "open"] : ["open"],
+  };
+}

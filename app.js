@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { createNavStack } from "./nav-core.js";
-import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, waitingJobs, isStale, canVerify, canEditJob, canChangePlan, dailySummary, summaryLine } from "./jobs-core.js";
+import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, waitingJobs, isStale, canVerify, canEditJob, canChangePlan, dailySummary, summaryLine, liveTaskModel } from "./jobs-core.js";
 
 const cfg = window.ROOM_CONFIG;
 const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
@@ -345,7 +345,9 @@ function renderMessages() {
     row.append(avatar, article); nodes.push(row);
   }
   box.replaceChildren(...nodes);
-  if (nearBottom && !q) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+  const firstRender = !renderMessages.done; renderMessages.done = true;
+  if ((nearBottom || firstRender) && !q) box.scrollTo({ top: box.scrollHeight, behavior: firstRender ? "auto" : "smooth" });
+  updateLatestBtn();
 }
 // الوضع الليلي/النهاري: اختيار المستخدم يتحفظ، والافتراضي من الجهاز
 function applyTheme(t) {
@@ -704,6 +706,12 @@ if (!(await claimInviteIfPresent())) {
   });
 }
 
+function updateLatestBtn() {
+  const box = $("messages"), btn = $("latestBtn"); if (!box || !btn) return;
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  btn.hidden = atBottom || $("chatView")?.hidden;
+}
+$("messages")?.addEventListener("scroll", updateLatestBtn, { passive: true });
 $("latestBtn").onclick = () => {
   const box = $("messages");
   box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
@@ -936,8 +944,43 @@ function renderJobs() {
   const list = sortJobs(state.jobs).filter((j) => !q || j.title.includes(q) || (j.brief || "").includes(q));
   $("jobsList").replaceChildren(...(list.length ? list.map(jobRow) : [el("p", "مفيش شغلانات بعد.")]));
   renderPerms();
+  renderLiveTaskCard();
   const current = state.jobs.find((j) => j.id === state.selectedJob);
   if (current) renderJobDetail(current);
+}
+
+// Shape A: بطاقة مهمة حية فوق المحادثة، تتحدث في مكانها مع كل renderJobs
+// من غير رسائل مكررة. «ثبّت/عدّل» بيفتحوا الشغلانة ويركزوا على خانة الرد
+// بصياغة جاهزة — القرار بيتسجل هناك، مش بيتنفذ من البطاقة لوحده.
+function renderLiveTaskCard() {
+  const box = $("liveTaskCard"); if (!box) return;
+  const m = state.jobsReady ? liveTaskModel(state.jobs, state.jobSteps) : null;
+  if (!m) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  const head = el("h3", (m.waiting ? "مستني ردك: " : "الشغلانة الحية: ") + m.job.title);
+  const meta = el("div", m.statusLabel + " · المسؤول: " + nameOf(m.job.assignee_id)
+    + (m.waitingCount > 1 ? ` · وفيه ${m.waitingCount} مستنيين ردك` : "")
+    + (m.stale ? " · ساكتة من يوم — مش معناها خلصت" : "")
+    + (m.stepsTotal ? ` · خطوات خلصت ${m.stepsDone} من ${m.stepsTotal}` : ""), "lt-meta");
+  const kids = [head, meta];
+  if (m.progressPct !== null) {
+    const bar = el("div", null, "lt-bar"); const fill = el("i");
+    fill.style.width = m.progressPct + "%"; bar.append(fill); kids.push(bar);
+  }
+  const row = el("div", null, "lt-actions");
+  const openWith = async (prefix) => {
+    showView("jobs"); await selectJob(m.job.id);
+    const ta = $("jobDetail").querySelector("textarea");
+    if (ta) { if (prefix) ta.value = prefix; ta.focus(); }
+  };
+  for (const a of m.actions) {
+    const b = el("button", { approve: "ثبّت ✓", edit: "عدّل", verify: "اتحقق منها", open: "افتح الشغلانة" }[a]);
+    b.type = "button";
+    b.onclick = () => openWith(a === "approve" ? "مثبّت ✓ " : a === "edit" ? "عدّل: " : "");
+    row.append(b);
+  }
+  kids.push(row);
+  box.replaceChildren(...kids);
 }
 function renderPerms() {
   const box = $("permsList"); if (!box) return;
