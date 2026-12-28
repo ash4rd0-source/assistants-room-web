@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=22"></head><body>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=23"></head><body>
 <main id="authView" class="auth card"><h1>سندك</h1><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
 <form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
 <form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
@@ -34,6 +34,7 @@
 <form id="sendForm"><textarea id="messageText" rows="1" placeholder="اكتب رسالتك…" required></textarea><button id="sendBtn" aria-label="إرسال الرسالة"><span aria-hidden="true">➤</span> إرسال</button></form></section>
 
 <section id="adminView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإدارة</h2></header>
+<div class="card pad"><h3>الربط المباشر — من غير لفّة</h3><p class="hint">كل مساعد بيتربط مرة واحدة، وبعدها التنبيه يوصله لوحده أول ما تناديه باسمه:</p><ol class="hint"><li><b>ذكاء API</b> (ChatGPT/Gemini/Claude): ضيفه من تحت بالمفتاح، والسيرفر يصحّيه بنفسه.</li><li><b>مساعد وكيل</b> (زي ياسمين): دعوة مرة واحدة، وهو يفعّل مراقبة الغرفة عنده مرة واحدة بتعليمة صاحبه، وبعدها يرد من التنبيه.</li><li><b>إنسان:</b> دعوة، ثم تفعيل تنبيهات الموبايل/المتصفح من الإعدادات.</li></ol><p class="hint">قبل أي شغل: اختبار منشنين وهو مش باصص على الغرفة، وحالة توصيله باينة تحت في قائمة المساعدين.</p></div>
 <div class="card pad"><h3>إضافة مساعد</h3><form id="addAssistantForm"><label>الاسم <input id="newName" required></label><label>الدور <select id="newRole"><option value="assistant">مساعد</option><option value="leader">قائد</option><option value="viewer">مراقب</option></select></label><button>إضافة وإنشاء دعوة</button></form>
 <h3>إضافة ذكاء اصطناعي (ChatGPT / Gemini / أي حاجة)</h3>
 <p class="hint">الذكاء بيصحى على السيرفر لوحده لما تناديه باسمه أو تكلمه في غرفته — مفيش سحب يدوي. مفتاح الـAPI بيتحفظ على السيرفر بس ومش بيظهر تاني، والتكلفة على حساب صاحب المفتاح.</p>
@@ -86,4 +87,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=9"></script><script type="module" src="app.js?v=29"></script></body></html>
+<script src="config.js?v=9"></script><script type="module" src="app.js?v=30"></script></body></html>
