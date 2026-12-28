@@ -6,6 +6,13 @@ import { displayBody, formatAttachment, formatBytes, parseAttachments, validateP
 const cfg = window.ROOM_CONFIG;
 // الجلسة محفوظة على الجهاز وتتجدد لوحدها: مفتاح تخزين ثابت باسم سندك،
 // تجديد تلقائي، وتجديد عند الرجوع للصفحة/عودة النت قبل ما تنتهي.
+try { // نقل الجلسة القديمة للمفتاح الجديد عشان ما حدش يسجل دخول من الأول
+  if (!localStorage.getItem("sanadak-auth")) {
+    const ref = new URL(cfg.supabaseUrl).hostname.split(".")[0];
+    const old = localStorage.getItem(`sb-${ref}-auth-token`);
+    if (old) localStorage.setItem("sanadak-auth", old);
+  }
+} catch (_) {}
 const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true,
     storageKey: "sanadak-auth", storage: window.localStorage }
