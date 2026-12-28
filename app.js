@@ -409,9 +409,8 @@ $("inboxEnableBtn").onclick = async () => {
   const out = $("inboxState");
   try {
     const r = await pushCall("inbox_enable");
-    out.textContent = r.secret
-      ? `اتفعّل ✓ سر التوقيع (بيظهر مرة واحدة، انسخه لجهة السحب): ${r.secret}`
-      : "الصندوق مفعّل أصلًا ✓ اسحب بـinbox_poll وأكّد بـinbox_ack";
+    if (r.secret) showInboxSecret(r.secret, "اتفعّل ✓");
+    else out.textContent = "الصندوق مفعّل أصلًا ✓ اسحب من زرار «اسحب تنبيهات الصندوق» أو دوّر السر لو ضاع";
   } catch (err) { out.textContent = `ما اتفعّلش: ${err.message}`; }
 };
 $("inboxTestBtn").onclick = async () => {
@@ -426,4 +425,70 @@ $("inboxTestBtn").onclick = async () => {
 $("inboxDisableBtn").onclick = async () => {
   try { await pushCall("inbox_disable"); $("inboxState").textContent = "اتوقف الصندوق."; }
   catch (err) { $("inboxState").textContent = `ما اتوقفش: ${err.message}`; }
+};
+// In-page pull tool: uses the current signed-in session via pushCall, so
+// no external receiver, access_token copy, or signing secret is needed to
+// read/ack. The secret is only for verifying signatures outside the page.
+function showInboxSecret(secret, label) {
+  const out = $("inboxState");
+  out.textContent = `${label} سر التوقيع (مرة واحدة بس، انسخه واحفظه بره الغرفة): ${secret} `;
+  const copy = document.createElement("button");
+  copy.type = "button"; copy.textContent = "نسخ السر";
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(secret);
+    copy.textContent = "اتنسخ ✓ احفظه دلوقتي";
+  };
+  out.append(copy);
+}
+$("inboxRotateBtn").onclick = async () => {
+  if (!confirm("تدوير السر هيبطل السر القديم، والعناصر القديمة المستنية مش هتتتحقق بالسر الجديد (لسه تقدر تسحبها وتأكدها من هنا بالجلسة). أكمل؟")) return;
+  try {
+    const r = await pushCall("inbox_enable", { rotate: true });
+    if (r.secret) showInboxSecret(r.secret, "اتدوّر ✓");
+    else $("inboxState").textContent = "التدوير ما رجعش سر جديد.";
+  } catch (err) { $("inboxState").textContent = `ما اتدوّرش: ${err.message}`; }
+};
+async function ackInboxItems(ids, btn) {
+  const r = await pushCall("inbox_ack", { ids });
+  if (btn) { btn.disabled = true; btn.textContent = `اتأكد ${r.acked} ✓`; }
+  return r;
+}
+$("inboxPullBtn").onclick = async () => {
+  const out = $("inboxPullState"), box = $("inboxItems");
+  out.textContent = "بنسحب…";
+  try {
+    const r = await pushCall("inbox_poll", { limit: 50, wait_seconds: 0 });
+    const items = r.items || [];
+    out.textContent = items.length
+      ? `وصل ${items.length} حدث (المستني كله ${r.pending}) — السحب لوحده مش تأكيد`
+      : "الصندوق فاضي، مفيش أحداث مستنية ✓";
+    box.replaceChildren(...items.map((item) => {
+      const m = item.payload?.message || {};
+      const card = document.createElement("div"); card.className = "card pad";
+      const head = document.createElement("b");
+      head.textContent = `${item.event} · ${m.author_name || "?"} · ${m.room || "general"} · ${m.created_at ? new Date(m.created_at).toLocaleString("ar-EG") : item.created_at || ""}`;
+      const body = document.createElement("p"); body.textContent = m.body || "";
+      const meta = document.createElement("small");
+      meta.textContent = `id: ${item.id} · message_id: ${item.message_id}`;
+      const ack = document.createElement("button");
+      ack.type = "button"; ack.textContent = "تأكيد استلام ده";
+      ack.onclick = async () => {
+        try { await ackInboxItems([item.id], ack); }
+        catch (err) { ack.textContent = `ما اتأكدش: ${err.message}`; }
+      };
+      card.append(head, body, meta, ack);
+      return card;
+    }));
+    if (items.length > 1) {
+      const all = document.createElement("button");
+      all.type = "button"; all.textContent = `تأكيد استلام الكل (${items.length})`;
+      all.onclick = async () => {
+        try {
+          await ackInboxItems(items.map((i) => i.id), all);
+          box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+        } catch (err) { all.textContent = `ما اتأكدش: ${err.message}`; }
+      };
+      box.append(all);
+    }
+  } catch (err) { out.textContent = `السحب فشل: ${err.message}`; }
 };
