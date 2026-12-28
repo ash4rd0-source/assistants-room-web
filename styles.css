@@ -216,3 +216,30 @@ html,body{overflow-x:hidden;max-width:100%}
 .msg-photo .photo-caption{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--surface);color:var(--ink);font-size:14px}
 .msg-photo .photo-caption span{overflow-wrap:anywhere}
 @media(max-width:600px){.attach-label{display:none}.attach-btn{padding:0 16px;font-size:20px}}
+
+/* --- تصميم ياسمين المرفق 2026-12-28: سندك كما هو --- */
+:root{--bg:#F2F8F6;--surface:#fff;--ink:#173A35;--muted:#5B6D66;--line:#DCE9E3;--accent:#0B766E;--teal:#0B766E;--green:#22A06B;--violet:#7C3AED;--orange:#F59E0B;--deep:#073B47}
+html[data-theme="dark"]{--bg:#0C1B19;--surface:#152622;--ink:#EDF6F2;--muted:#A9BDB4;--line:#29423B;--accent:#2DD4BF}
+.brand{display:flex;align-items:center;gap:12px}.brand-ico{width:54px;height:54px;border-radius:16px;flex:none}
+.brand h1{font-size:30px;color:var(--deep);margin:0;line-height:1.2}html[data-theme="dark"] .brand h1{color:var(--ink)}
+.brand-sub{margin:0;color:var(--muted);font-size:14px}.brand-top{justify-content:space-between}
+.brand-side{display:flex;align-items:center;gap:10px}.brand-side .room-avatar{width:46px;height:46px;flex-basis:46px;font-size:19px}
+.bell{border-radius:50%;width:50px;height:50px;padding:0;background:var(--surface)}
+.waiting-card{display:flex;align-items:center;gap:14px;width:100%;text-align:right;margin:6px 0 14px;padding:18px;border-radius:24px;border:0;color:var(--ink);background:linear-gradient(90deg,#EDE9FE,#E0F2F1);box-shadow:0 8px 26px #073b4714}
+html[data-theme="dark"] .waiting-card{background:linear-gradient(90deg,#2E1065,#042F2E)}
+.waiting-ico{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:#fff;background:var(--violet)}
+.waiting-txt{flex:1;min-width:0}.waiting-txt b{display:block;font-size:21px;color:#4C1D95}html[data-theme="dark"] .waiting-txt b{color:#D8B4FE}
+.waiting-txt small{color:var(--muted);font-size:14.5px}.waiting-go{flex:none;background:#DDD6FE;color:#4C1D95;border-radius:999px;padding:10px 16px;font-weight:800}
+.live-task{border:1px solid var(--line);border-radius:24px;background:var(--surface);margin:0 0 14px;padding:18px}
+#chatView .live-task{margin:10px 12px 0}
+.lt-kicker{display:flex;justify-content:space-between;color:var(--muted);font-size:14px}.lt-kicker .live-dot{color:var(--green);font-weight:800}
+.live-task h3{font-size:21px;color:#4C1D95}html[data-theme="dark"] .live-task h3{color:#D8B4FE}
+.lt-bar i{background:linear-gradient(90deg,var(--violet),var(--green))!important}
+.lt-actions button{border-radius:16px;flex:1}.lt-actions .lt-primary{background:var(--teal)}
+#bottomNav{grid-template-columns:repeat(4,1fr);border-radius:26px 26px 0 0}
+#bottomNav button.active{background:var(--teal);color:#fff;box-shadow:none;border-radius:999px}
+#sendBtn{background:var(--violet);border-radius:50%;width:54px;min-width:54px;height:54px;padding:0;font-size:0}
+#sendBtn span{font-size:21px;margin:0}
+.attach-btn{border-radius:50%;width:52px;height:52px;padding:0;justify-content:center;font-size:24px;color:var(--muted)}
+.attach-label{display:none}
+.msg{border-radius:20px}.auth .brand{margin-bottom:8px}

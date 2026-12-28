@@ -4,9 +4,33 @@ import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, wait
 import { displayBody, formatAttachment, formatBytes, parseAttachments, validatePendingFiles } from "./attachments-core.js";
 
 const cfg = window.ROOM_CONFIG;
+// الجلسة محفوظة على الجهاز وتتجدد لوحدها: مفتاح تخزين ثابت باسم سندك،
+// تجديد تلقائي، وتجديد عند الرجوع للصفحة/عودة النت قبل ما تنتهي.
 const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true,
+    storageKey: "sanadak-auth", storage: window.localStorage }
 });
+let intentionalSignOut = false;
+async function freshSession() {
+  let { data: { session } } = await supabase.auth.getSession();
+  if (session && session.expires_at * 1000 < Date.now() + 120000) {
+    const r = await supabase.auth.refreshSession();
+    if (r.data.session) session = r.data.session;
+  }
+  return session;
+}
+async function keepSessionAlive() {
+  try { await supabase.auth.startAutoRefresh(); } catch (_) {}
+  try {
+    const s = await freshSession();
+    if (s && !state.user) showApp(s).catch(() => {});
+    const el = document.getElementById("sessionState");
+    if (el && s) el.textContent = "جلستك محفوظة، هتدخل على طول ✓";
+  } catch (_) {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) keepSessionAlive(); });
+window.addEventListener("online", keepSessionAlive);
+window.addEventListener("focus", keepSessionAlive);
 const $ = (id) => document.getElementById(id);
 const state = {
   user: null, me: null, assistants: [], messages: [], room: "general",
@@ -189,7 +213,7 @@ function updateTitle() {
   document.title = total ? `(${total}) غرفة المساعدين` : "غرفة المساعدين";
 }
 function setActiveNav(name) {
-  const key = name === "chat" ? (state.room === "general" ? "general" : "assistants") : name;
+  const key = name === "chat" ? (state.room === "general" ? "general" : "assistants") : name === "jobs" || name === "admin" ? "home" : name;
   document.querySelectorAll("[data-nav]").forEach(b => {
     const on = b.dataset.nav === key;
     b.classList.toggle("active", on);
@@ -259,7 +283,7 @@ async function loadAvatars() {
     state.avatars = Object.fromEntries((data || []).filter(r => r.display_name && r.avatar_data).map(r => [r.display_name, r.avatar_data]));
   } catch (_) {}
 }
-function renderMyAvatar() {
+function renderMyAvatar() { const _h=$("myAvatarHome"); if(_h && state.me){ _h.style.background=personColor(state.me.display_name); fillAvatar(_h, state.me.display_name); }
   const el = $("myAvatar"); if (!el || !state.me) return;
   el.style.background = personColor(state.me.display_name);
   el.style.setProperty("--person", personColor(state.me.display_name));
@@ -652,6 +676,7 @@ $("sendForm").onsubmit = async (e) => {
     $("typing").textContent = `ما اتبعتتش: ${err.message}`;
   } finally { $("sendBtn").disabled = false; }
 };
+$("waitingCard") && ($("waitingCard").onclick = () => showView("jobs"));
 $("notifyBtn").onclick = enablePush;
 $("testNotifyBtn").onclick = async () => {
   try {
@@ -660,7 +685,7 @@ $("testNotifyBtn").onclick = async () => {
     setNotifyState((r.sent || r.fcm_sent) ? "اتبعت تنبيه تجريبي ✓" : "مفيش اشتراك محفوظ للجهاز ده بعد");
   } catch (e) { setNotifyState(`الاختبار فشل: ${e.message}`); }
 };
-$("signOutBtn").onclick = () => supabase.auth.signOut();
+$("signOutBtn").onclick = () => { intentionalSignOut = true; supabase.auth.signOut(); };
 // رفع الصورة الشخصية: تتقص مربع وتتصغر على الجهاز قبل ما تتحفظ،
 // فمفيش صورة كبيرة ولا بيانات زيادة بتتسافر. أو رابط صورة مباشر https:
 // بنعاينه الأول، ولو ينفع نحوّله لصورة صغيرة محفوظة، ولو الموقع مانع
@@ -853,12 +878,22 @@ async function inboxAutoLoop() {
 }
 
 if (!(await claimInviteIfPresent())) {
-  const { data } = await supabase.auth.getSession();
-  if (data.session) showApp(data.session).catch(e => { state.starting = false; setStatus(e.message); });
-  supabase.auth.onAuthStateChange((event, session) => {
-    if (session && !state.user) showApp(session).catch(e => { state.starting = false; setStatus(e.message); });
-    if (!session && event === "SIGNED_OUT" && state.user) location.reload();
+  // دخول محفوظ: لو الجلسة موجودة أو اتجددت ندخل على طول من غير ما نطلب دخول.
+  let session = null;
+  try { session = await freshSession(); } catch (_) {}
+  if (!session) { try { session = await freshSession(); } catch (_) {} }
+  const ss = document.getElementById("sessionState");
+  if (session) { if (ss) ss.textContent = "جلستك محفوظة، بندخّلك…"; showApp(session).catch(e => { state.starting = false; setStatus(e.message); }); }
+  else if (ss) ss.textContent = "سجّل دخولك مرة واحدة، وبعدها جلستك هتفضل محفوظة وتتجدد لوحدها.";
+  supabase.auth.onAuthStateChange((event, session2) => {
+    if (session2) { state.user = session2.user; if (!state.me) showApp(session2).catch(e => { state.starting = false; setStatus(e.message); }); }
+    // سقوط جلسة مش مقصود: نحاول التجديد الأول، ومفيش إعادة تحميل في حلقة.
+    if (!session2 && event === "SIGNED_OUT" && state.user) {
+      if (intentionalSignOut) location.reload();
+      else keepSessionAlive();
+    }
   });
+  keepSessionAlive();
 }
 
 function updateLatestBtn() {
@@ -1107,17 +1142,23 @@ function renderJobs() {
 // Shape A: بطاقة مهمة حية فوق المحادثة، تتحدث في مكانها مع كل renderJobs
 // من غير رسائل مكررة. «ثبّت/عدّل» بيفتحوا الشغلانة ويركزوا على خانة الرد
 // بصياغة جاهزة — القرار بيتسجل هناك، مش بيتنفذ من البطاقة لوحده.
-function renderLiveTaskCard() {
-  const box = $("liveTaskCard"); if (!box) return;
+function renderLiveTaskCard() { renderLiveTaskInto($("liveTaskCard")); renderLiveTaskInto($("homeLiveTask")); renderWaitingCard(); }
+function renderWaitingCard() {
+  const w = waitingJobs(state.jobs), t = $("waitingText");
+  if (t) t.textContent = w.length ? `عندك ${w.length} من المساعدين منتظرينك` : "مفيش حاجة مستنية ردك ✓";
+}
+function renderLiveTaskInto(box) {
+  if (!box) return;
   const m = state.jobsReady ? liveTaskModel(state.jobs, state.jobSteps) : null;
   if (!m) { box.hidden = true; box.replaceChildren(); return; }
   box.hidden = false;
-  const head = el("h3", (m.waiting ? "مستني ردك: " : "الشغلانة الحية: ") + m.job.title);
+  const kicker = el("div", null, "lt-kicker"); kicker.append(el("span", "مهمة حيّة الآن ●", "live-dot"), el("span", m.waiting ? "مستني ردك" : "شغال دلوقتي", "chip"));
+  const head = el("h3", "✦ " + m.job.title);
   const meta = el("div", m.statusLabel + " · المسؤول: " + nameOf(m.job.assignee_id)
     + (m.waitingCount > 1 ? ` · وفيه ${m.waitingCount} مستنيين ردك` : "")
     + (m.stale ? " · ساكتة من يوم — مش معناها خلصت" : "")
     + (m.stepsTotal ? ` · خطوات خلصت ${m.stepsDone} من ${m.stepsTotal}` : ""), "lt-meta");
-  const kids = [head, meta];
+  const kids = [kicker, head, meta];
   if (m.progressPct !== null) {
     const bar = el("div", null, "lt-bar"); const fill = el("i");
     fill.style.width = m.progressPct + "%"; bar.append(fill); kids.push(bar);
