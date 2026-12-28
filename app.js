@@ -45,7 +45,7 @@ const state = {
   jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false, avatars: {},
   pendingAttachments: [], attachmentUrls: new Map()
 };
-// الرجوع: شاشة شاشة جوه الغرفة (تاريخ المتصفح + مكدّس)، والخروج من الرئيسية بس.
+// الرجوع: مباشر للرئيسية من أي شاشة (تاريخ المتصفح + مكدّس)، والخروج من الرئيسية بس.
 const navStack = createNavStack({ view: "home" });
 let applyingNav = false;
 function navPush(entry) {
@@ -62,23 +62,26 @@ function applyNav(entry) {
     }
   } finally { applyingNav = false; }
 }
-// زرار رجوع أندرويد/المتصفح: true لو رجعنا شاشة جوه، false لو في الرئيسية
+// زرار رجوع أندرويد/المتصفح: true لو رجعنا الرئيسية، false لو فيها أصلًا فيخرج
 let suppressPop = false;
 window.handleBack = () => {
-  const prev = navStack.back();
-  if (!prev) return false;
-  applyNav(prev);
-  // استهلك خطوة التاريخ المقابلة عشان رجوع المتصفح ما يرجعش شاشتين
+  const r = navStack.back();
+  if (!r) return false;
+  applyNav(r.entry);
+  // استهلك كل خطوات التاريخ مرة واحدة عشان الرجوع اللي بعده يخرج على طول
   suppressPop = true;
-  try { history.back(); } catch (_) { suppressPop = false; }
+  try { history.go(-r.steps); } catch (_) { suppressPop = false; }
   return true;
 };
 window.addEventListener("popstate", () => {
   if (suppressPop) { suppressPop = false; return; }
-  // رجوع المتصفح نفسه: لو لسه في شاشات جوه، ارجع شاشة بدل ما تطلع
+  // رجوع المتصفح نفسه استهلك خطوة؛ لو لسه في شاشات جوه، روح الرئيسية واستهلك الباقي
   if (navStack.depth() > 1) {
-    const prev = navStack.back();
-    if (prev) applyNav(prev);
+    const r = navStack.back();
+    if (r) {
+      applyNav(r.entry);
+      if (r.steps > 1) { suppressPop = true; try { history.go(-(r.steps - 1)); } catch (_) { suppressPop = false; } }
+    }
   }
 });
 try { history.replaceState({ roomNav: { view: "home" } }, ""); } catch (_) {}

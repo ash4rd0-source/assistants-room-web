@@ -1,4 +1,4 @@
-// مكدّس تنقّل الغرفة: الرجوع شاشة شاشة، والخروج من الرئيسية بس.
+// مكدّس تنقّل سندك: الرجوع مباشر للرئيسية من أي شاشة، والخروج من الرئيسية بس (طلب أشرف 2026-12-28).
 export function createNavStack(root) {
   const stack = [{ ...root }];
   const same = (a, b) => a.view === b.view && (a.room || "") === (b.room || "") && (a.job || "") === (b.job || "");
@@ -11,11 +11,13 @@ export function createNavStack(root) {
       if (stack.length > 60) stack.splice(1, stack.length - 60);
       return true;
     },
-    // true = اتعاملنا مع الرجوع جوه البرنامج؛ false = إحنا في الرئيسية
+    // رجوع واحد = الرئيسية على طول مهما كان العمق؛ null = إحنا في الرئيسية والخروج مسموح.
+    // بيرجع {entry, steps} وsteps عدد خطوات التاريخ اللي لازم تستهلك.
     back() {
       if (stack.length <= 1) return null;
-      stack.pop();
-      return stack[stack.length - 1];
+      const steps = stack.length - 1;
+      stack.length = 1;
+      return { entry: stack[0], steps };
     },
     reset(entry) { stack.length = 0; stack.push({ ...entry }); },
   };

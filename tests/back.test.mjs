@@ -1,0 +1,17 @@
+import { createNavStack } from "../nav-core.js";
+let pass=0,fail=0; const ok=(n,c)=>{c?pass++:fail++;console.log(c?"✓":"✗",n)};
+const nav=createNavStack({view:"home"});
+ok("back at home root = exit allowed",nav.back()===null);
+nav.push({view:"chat",room:"general"});
+nav.push({view:"settings"});
+let r=nav.back();
+ok("back settings->home direct (not chat), 2 history steps",r.entry.view==="home"&&r.steps===2&&nav.depth()===1);
+ok("back home exits only here",nav.back()===null);
+nav.push({view:"jobs",job:null}); nav.push({view:"jobs",job:"j1"});
+r=nav.back();
+ok("back job detail->home direct",r.entry.view==="home"&&r.steps===2);
+nav.push({view:"jobs",job:null});
+ok("duplicate push ignored",nav.push({view:"jobs",job:null})===false&&nav.depth()===2);
+r=nav.back();
+ok("back one deep -> home, 1 step",r.entry.view==="home"&&r.steps===1&&nav.back()===null);
+console.log(`${pass}/${pass+fail}`); if(fail)process.exit(1);
