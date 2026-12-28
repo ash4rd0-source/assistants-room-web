@@ -42,7 +42,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   user: null, me: null, assistants: [], messages: [], room: "general",
   unread: new Map(), seenNotifications: new Set(), subscribed: false, starting: false,
-  jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false, avatars: {},
+  jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false, avatars: {}, firstUnread: {},
   pendingAttachments: [], attachmentUrls: new Map()
 };
 // الرجوع: مباشر للرئيسية من أي شاشة (تاريخ المتصفح + مكدّس)، والخروج من الرئيسية بس.
@@ -249,7 +249,7 @@ function updateTitle() {
   document.title = total ? `(${total}) غرفة المساعدين` : "غرفة المساعدين";
 }
 function setActiveNav(name) {
-  const key = name === "chat" ? (state.room === "general" ? "general" : "assistants") : name === "jobs" || name === "admin" ? "home" : name;
+  const key = name === "chat" ? (state.room === "general" ? "assistants" : "assistants") : name === "admin" ? "people" : name;
   document.querySelectorAll("[data-nav]").forEach(b => {
     const on = b.dataset.nav === key;
     b.classList.toggle("active", on);
@@ -259,11 +259,64 @@ function setActiveNav(name) {
 function showView(name) {
   setActiveNav(name);
   if (name !== "chat") navPush({ view: name, job: name === "jobs" ? state.selectedJob : null });
-  for (const id of ["homeView","jobsView","assistantsView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
+  for (const id of ["homeView","jobsView","assistantsView","peopleView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
   const active = $(name + "View");
   if (active) { active.classList.remove("view-enter"); void active.offsetWidth; active.classList.add("view-enter"); }
   if (name === "admin" && state.me?.is_owner && !$("adminList").children.length) loadAdmin();
   window.scrollTo(0, 0);
+}
+
+const ROLE_LABELS = {"ميرا":"قائد","ياسمين":"تصميم ومراجعة","أشرف":"صاحب القرار"};
+function roleLabel(name) { return ROLE_LABELS[name] || "مساعد"; }
+function assistantChip(name, compact=false) {
+  const b=document.createElement("button"); b.type="button"; b.className="assistant-chip"+(compact?" compact":"");
+  b.style.setProperty("--person", personColor(name));
+  const av=document.createElement("span"); av.className="room-avatar"; av.style.background=personColor(name); fillAvatar(av,name);
+  const label=document.createElement("span"); const nm=document.createElement("b"); nm.textContent=name;
+  const role=document.createElement("small"); role.textContent=roleLabel(name);
+  label.append(nm,role); b.append(av,label);
+  const unread=state.unread.get(name)||0;
+  if(unread){const badge=document.createElement("span");badge.className="badge";badge.textContent=unread;b.append(badge);}
+  b.setAttribute("aria-label",`افتح غرفة ${name} الخاصة، ${roleLabel(name)}`);
+  b.onclick=()=>selectRoom(name);
+  return b;
+}
+function renderDesignHome() {
+  const names=state.assistants.map(a=>a.name).filter(Boolean);
+  const hour=new Date().getHours();
+  const greet=$("homeGreeting"), sub=$("homeGreetingSub");
+  if(greet && state.me) greet.textContent=`${hour<12?"صباح الخير":hour<18?"نهارك سعيد":"مساء الخير"}، ${state.me.display_name}`;
+  if(sub) sub.textContent=names.length?`يومك مرتب، و${names.length} من مساعدوك بانتظارك`:"يومك مرتب، ومساعدوك بانتظارك";
+  for(const id of ["homeAssistants","roomsAssistants"]) {
+    const box=$(id); if(box) box.replaceChildren(...names.map(n=>assistantChip(n,true)));
+  }
+  const count=$("assistantsCount"); if(count) count.textContent=names.length;
+  const meta=$("homeGeneralMeta");
+  if(meta) meta.textContent=`${names.length} مساعد · نقاشات الفريق اليومية`;
+  const people=$("peopleList");
+  if(people) people.replaceChildren(...names.map(name=>{
+    const card=document.createElement("article"); card.className="person-card";
+    card.style.setProperty("--person",personColor(name));
+    const chip=assistantChip(name); chip.classList.add("person-main");
+    const open=document.createElement("button"); open.type="button"; open.className="person-open";
+    open.textContent="افتح الغرفة الخاصة 🔒"; open.onclick=()=>selectRoom(name);
+    card.append(chip,open); return card;
+  }));
+  renderHomeWorkSummary();
+}
+function renderHomeWorkSummary() {
+  const box=$("homeWorkSummary"); if(!box) return;
+  const waiting=waitingJobs(state.jobs).length;
+  const doing=state.jobs.filter(j=>["doing","new"].includes(j.status)).length;
+  const team=state.jobs.filter(j=>["blocked","done_reported"].includes(j.status)).length;
+  const done=state.jobs.filter(j=>j.status==="done_verified").length;
+  const stats=[["مستني ردك",waiting,"waiting"],["شغل جاري",doing,"doing"],["فريق",team,"team"],["خلص",done,"done"]];
+  box.replaceChildren(...stats.map(([label,n,cls])=>{
+    const d=document.createElement("div"); d.className=`work-stat ${cls}`;
+    const b=document.createElement("b"); b.textContent=n;
+    const small=document.createElement("small"); small.textContent=label;
+    d.append(b,small); return d;
+  }));
 }
 function renderRooms() {
   const generalCount = state.unread.get("general") || 0;
@@ -291,13 +344,15 @@ function renderRooms() {
       : lastText
       ? `${last.author_name}: ${lastText}${lastTime ? ` · ${lastTime}` : ""}`
       : "غرفة خاصة بينك وبينه وبين أشرف";
-    label.append(bname, sub);
+    const kind=document.createElement("span"); kind.className="room-badge private"; kind.textContent="خاصة · أنت وهو بس 🔒";
+    label.append(bname, sub, kind);
     b.append(av, label);
     const count = count0;
     if (count) { const s = document.createElement("span"); s.className = "badge"; s.textContent = count; b.append(s); }
     b.onclick = () => selectRoom(room);
     return b;
   }));
+  renderDesignHome();
 }
 // لون ثابت لكل مساعدة: معروفين بألوان محددة، وأي اسم جديد لون من بصمته
 const PERSON_COLORS = {"ميرا":"#0F766E","ياسمين":"#8b5cf6","أشرف":"#D97706","نور":"#d97706","سعديه":"#db2777","ملك":"#0891b2","سندس":"#65a30d"};
@@ -510,11 +565,14 @@ function renderMessages() {
   list = list.slice(-80);
   const nodes = [];
   let prevAuthor = null, prevDay = "", prevTime = 0;
+  const unreadCount = state.firstUnread[state.room] || 0;
+  const unreadStart = unreadCount ? Math.max(0, list.length - unreadCount) : -1;
   if (q && !list.length) {
     const empty = document.createElement("p"); empty.className = "day-sep";
     empty.textContent = "مفيش رسايل مطابقة للبحث ده"; nodes.push(empty);
   }
-  for (const m of list) {
+  for (const [messageIndex, m] of list.entries()) {
+    if (messageIndex === unreadStart) { const sep=document.createElement("div"); sep.className="unread-sep"; sep.textContent="رسائل جديدة"; nodes.push(sep); }
     const when = new Date(m.created_at);
     const day = when.toDateString();
     if (day !== prevDay) {
@@ -542,7 +600,9 @@ function renderMessages() {
     const who = document.createElement("b"); who.className="who"; who.style.color=color; who.textContent=m.author_name;
     const time = document.createElement("span"); time.className="when";
     time.textContent = when.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
-    head.append(who, time);
+    const role=document.createElement("span"); role.className="role-chip"; role.textContent=roleLabel(m.author_name);
+    role.style.setProperty("--person",color);
+    head.append(who, role, time);
     if (grouped) head.hidden = true;
     const parsed = parseAttachments(m.body.replace(/^【غرفة [^】]+】\s*/, ""));
     const p = document.createElement("p"); fillBody(p, parsed.text);
@@ -556,7 +616,18 @@ function renderMessages() {
       ta.value = `«${m.author_name}: ${cleanBody(m.body).slice(0,160)}»\n` + ta.value;
       ta.focus(); ta.dispatchEvent(new Event("input"));
     };
-    actions.append(copy, quote);
+    const toJob=document.createElement("button"); toJob.type="button"; toJob.textContent="حوّل لمهمة";
+    toJob.onclick=()=>{ showView("jobs"); const title=$("newJobTitle"), brief=$("newJobBrief");
+      if(title) title.value=cleanBody(m.body).split("\n")[0].slice(0,60);
+      if(brief) brief.value=`من رسالة ${m.author_name}: ${cleanBody(m.body)}`;
+      title?.focus(); };
+    actions.append(copy, quote, toJob);
+    if ((parsed.text || "").length > 900) {
+      article.classList.add("collapsed");
+      const more=document.createElement("button"); more.type="button"; more.className="more-btn"; more.textContent="عرض الكل";
+      more.onclick=()=>{ const open=article.classList.toggle("collapsed"); more.textContent=open?"عرض الكل":"طيّ الرسالة"; };
+      actions.prepend(more);
+    }
     article.append(head, p);
     if (parsed.attachments.length) article.append(renderAttachments(parsed.attachments));
     article.append(actions);
@@ -583,7 +654,11 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#themeBtn,#themeBtn2")) toggleTheme();
 });
 function selectRoom(room) {
-  state.room = room; state.unread.delete(room);
+  state.room = room;
+  state.firstUnread[room] = state.unread.get(room) || 0;
+  state.unread.delete(room);
+  $("chatView")?.classList.toggle("private-room", room !== "general");
+  $("chatView")?.style.setProperty("--person", room === "general" ? "#7C3AED" : personColor(room));
   $("roomTitle").textContent = room === "general" ? "الغرفة العامة" : `غرفة ${room}`;
   const subtitle = $("roomSubtitle");
   if (subtitle) {
@@ -595,8 +670,24 @@ function selectRoom(room) {
   const composer = $("messageText");
   if (composer) {
     composer.placeholder = room === "general"
-      ? "اكتب للفريق… ونادِ المساعد باسمه"
+      ? "اسأل الغرفة كلها أو مساعدًا محددًا…"
       : `اكتب لـ${room} بس…`;
+  }
+  const audience=$("composerAudience");
+  if(audience) audience.textContent = room === "general"
+    ? `@ الكل · تكتب باسم ${state.me?.display_name || ""} · الكل شايف`
+    : `🔒 @ ${room} بس · تكتب باسم ${state.me?.display_name || ""}`;
+  const stack=$("roomAvatars");
+  if(stack) {
+    const names=room==="general" ? state.assistants.map(a=>a.name).filter(Boolean).slice(0,5) : [room];
+    stack.replaceChildren(...names.map(name=>{
+      const av=document.createElement("span"); av.className="stack-avatar"; av.title=name;
+      av.style.background=personColor(name); fillAvatar(av,name); return av;
+    }));
+    if(room==="general" && state.assistants.length>5){
+      const more=document.createElement("span"); more.className="stack-avatar more";
+      more.textContent=`+${state.assistants.length-5}`; stack.append(more);
+    }
   }
   restoreDraft(room);
   renderRooms(); renderMessages(); updateTitle(); navPush({ view: "chat", room }); showView("chat");
@@ -911,6 +1002,7 @@ document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
   if (b.dataset.open === "general") selectRoom("general");
   else showView(b.dataset.open);
 });
+$("peopleAddBtn") && ($("peopleAddBtn").onclick=()=>showView(state.me?.is_owner?"admin":"settings"));
 document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { if (!window.handleBack()) { renderRooms(); showView("home"); } });
 $("addAssistantForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -1266,6 +1358,15 @@ function renderJobs() {
     : "جداول الشغل لسه ما اتنشرتش على السيرفر — شغّل قسم Notice-style في schema.sql";
   $("waitingList").replaceChildren(...(waiting.length ? waiting.map(jobRow)
     : [el("p", "مفيش حاجة مستنية ردك ✓")]));
+  const groupedJobs={
+    doingList: sortJobs(state.jobs.filter(j=>["doing","new"].includes(j.status))),
+    teamList: sortJobs(state.jobs.filter(j=>["blocked","done_reported"].includes(j.status))),
+    doneList: sortJobs(state.jobs.filter(j=>j.status==="done_verified")),
+  };
+  for(const [id,jobs] of Object.entries(groupedJobs)) {
+    const box=$(id); if(box) box.replaceChildren(...(jobs.length?jobs.map(jobRow):[el("p","مفيش حاجة هنا دلوقتي.")])); 
+  }
+  renderHomeWorkSummary();
   const q = ($("jobSearch").value || "").trim();
   const list = sortJobs(state.jobs).filter((j) => !q || j.title.includes(q) || (j.brief || "").includes(q));
   $("jobsList").replaceChildren(...(list.length ? list.map(jobRow) : [el("p", "مفيش شغلانات بعد.")]));

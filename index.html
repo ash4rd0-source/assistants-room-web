@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=29"><style>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=30"><style>
 /* دخلة سندك (تصميم ياسمين 2026-12-28): شاشة التحميل هي أول حاجة تظهر،
    وصفحة الدخول مخفية لحد ما نعرف إن مفيش جلسة محفوظة — مفيش وميض دخول. */
 [hidden]{display:none!important}
@@ -27,12 +27,16 @@
 <section id="homeView" class="view">
 <header class="top brand-top"><div class="brand"><img class="brand-ico" src="icon.svg" alt=""><div><h1>سندك</h1><p class="brand-sub">غرفة المساعدين</p><p id="identity"></p></div></div><div class="brand-side"><span id="myAvatarHome" class="room-avatar" aria-hidden="true"></span><button id="themeBtn" type="button" class="back bell" aria-label="الوضع الليلي والنهاري">🌙</button></div></header>
 <button id="waitingCard" type="button" class="waiting-card"><span class="waiting-ico" aria-hidden="true">🕐</span><span class="waiting-txt"><b>مستني ردك</b><small id="waitingText">مفيش حاجة مستنية ردك ✓</small></span><span class="waiting-go">شوف دلوقتي ←</span></button>
-<p id="updateMark" role="status" style="margin:10px 0 0;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#0f766e,#6d28d9);color:#fff;font-weight:700;text-align:center">تحديث جديد وصل ✓ أمان الغرف والدعوات والتنبيهات وشكل الرسايل — ٢٩ ديسمبر</p>
+<p id="updateMark" role="status" style="margin:10px 0 0;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#0f766e,#6d28d9);color:#fff;font-weight:700;text-align:center">أشكال سندك الجديدة وصلت ✓ الرسائل والنظام والغرف — ٢٩ ديسمبر</p>
 <div id="homeLiveTask" class="live-task" hidden></div>
+<section class="home-hero" aria-labelledby="homeGreeting"><div><h2 id="homeGreeting">أهلًا بيك</h2><p id="homeGreetingSub">يومك مرتب، ومساعدوك بانتظارك</p></div><span class="today-pill">✦ اليوم</span></section>
+<section class="home-section" aria-labelledby="homeAssistantsTitle"><div class="section-head"><h3 id="homeAssistantsTitle">مساعدوك</h3><button type="button" class="text-btn" data-open="people">عرض الكل ‹</button></div><div id="homeAssistants" class="assistant-strip"></div></section>
+<section class="home-section" aria-labelledby="homeRoomsTitle"><div class="section-head"><h3 id="homeRoomsTitle">الغرف</h3><button type="button" class="text-btn" data-open="assistants">الكل ‹</button></div><div class="room-cards"><button type="button" class="room-card public-card" data-open="general"><span class="room-card-ico" aria-hidden="true">👥</span><b>الغرفة العامة</b><small id="homeGeneralMeta">كل الفريق هنا</small><span class="room-badge public">عامة · الكل شايف</span></button><button type="button" class="room-card private-card" data-open="assistants"><span class="room-card-ico" aria-hidden="true">🔒</span><b>الغرف الخاصة</b><small>أنت ومساعد واحد بس</small><span class="room-badge private">خصوصية واضحة</span></button></div></section>
+<section class="home-section work-summary" aria-labelledby="homeWorkTitle"><div class="section-head"><h3 id="homeWorkTitle">ملخص العمل</h3><button type="button" class="text-btn" data-open="jobs">شغلي ‹</button></div><div id="homeWorkSummary" class="work-stats"></div></section>
 <nav class="menu" aria-label="القائمة الرئيسية">
 <button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كلام الكل في مكان واحد</small></span><span id="generalBadge" class="badge" hidden></span><span>‹</span></button>
-<button class="menu-item" data-open="jobs"><span class="card-ico" aria-hidden="true">▦</span><span><b>الشغل</b><small>صفحة لكل شغلانة، ومستني ردك فوق</small></span><span id="jobsBadge" class="badge" hidden></span><span>‹</span></button>
-<button class="menu-item" data-open="assistants"><span class="card-ico" aria-hidden="true">👥</span><span><b>غرف المساعدين</b><small>اختار مساعد وادخل غرفته</small></span><span>‹</span></button>
+<button class="menu-item" data-open="jobs"><span class="card-ico" aria-hidden="true">▦</span><span><b>شغلي</b><small>مستني ردك، ثم الشغل الجاري والفريق</small></span><span id="jobsBadge" class="badge" hidden></span><span>‹</span></button>
+<button class="menu-item" data-open="assistants"><span class="card-ico" aria-hidden="true">👥</span><span><b>الغرف</b><small>العامة وغرفة خاصة لكل مساعد</small></span><span>‹</span></button>
 <button id="adminMenu" class="menu-item" data-open="admin" hidden><span class="card-ico" aria-hidden="true">🛠</span><span><b>الإدارة</b><small>إضافة المساعدين والدعوات</small></span><span>‹</span></button>
 <button class="menu-item" data-open="settings"><span class="card-ico" aria-hidden="true">⚙</span><span><b>الإعدادات والتنبيهات</b><small>الصوت والإشعارات والخروج</small></span><span>‹</span></button>
 </nav></section>
@@ -41,21 +45,26 @@
 <section id="jobsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الشغل</h2><p id="jobsSummary"></p></div></header>
 <div class="jobs-layout">
 <aside class="jobs-side">
-<div class="card pad"><h3>مستني ردك</h3><div id="waitingList"></div></div>
-<div class="card pad"><h3>كل الشغلانات</h3><input id="jobSearch" type="search" placeholder="دوّر في الشغل…"><div id="jobsList"></div>
+<div class="card pad job-group waiting-group"><h3>🖐 مستني ردك</h3><div id="waitingList"></div></div>
+<div class="card pad job-group doing-group"><h3>⚙ شغل جاري</h3><div id="doingList"></div></div>
+<div class="card pad job-group team-group"><h3>👥 فريق</h3><div id="teamList"></div></div>
+<div class="card pad job-group done-group"><h3>✓ خلص</h3><div id="doneList"></div></div>
+<div class="card pad"><h3>بحث وشغلانة جديدة</h3><input id="jobSearch" type="search" placeholder="دوّر في الشغل…"><div id="jobsList"></div>
 <form id="newJobForm"><h4>شغلانة جديدة</h4><label>العنوان <input id="newJobTitle" required></label><label>المطلوب (brief) <textarea id="newJobBrief" rows="2"></textarea></label><button>إنشاء الشغلانة</button></form></div>
 <div class="card pad"><h3>المساعدون وصلاحياتهم</h3><div id="permsList"></div></div>
 </aside>
 <article id="jobDetail" class="card pad jobs-main"><p>اختار شغلانة من القائمة، أو اعمل واحدة جديدة.</p></article>
 </div></section>
-<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الغرف</h2><p>العامة للفريق كله، وكل مساعد له غرفته الخاصة</p></div></header><nav class="menu" aria-label="الغرفة العامة"><button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كل الفريق هنا · نادِ المساعد باسمه</small></span><span id="generalBadge3" class="badge" hidden></span><span>‹</span></button></nav><h3 class="rooms-heading">غرف المساعدين الخاصة</h3><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
+<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الغرف</h2><p>العامة للفريق كله، وكل مساعد له غرفته الخاصة</p></div></header><nav class="menu" aria-label="الغرفة العامة"><button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كل الفريق هنا · نادِ المساعد باسمه</small></span><span id="generalBadge3" class="badge" hidden></span><span>‹</span></button></nav><section class="home-section"><div class="section-head"><h3>مساعدوك</h3><span id="assistantsCount" class="count-pill"></span></div><div id="roomsAssistants" class="assistant-strip"></div></section>
+<h3 class="rooms-heading">🔒 غرف المساعدين الخاصة</h3><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
 
-<section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2 id="roomTitle">الغرفة العامة</h2><p id="roomSubtitle">كل الفريق هنا · نادِ المساعد باسمه</p><p id="typing"></p></div></header>
+<section id="peopleView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>المساعدين</h2><p>كل مساعد بصورته ولونه ودوره وغرفته</p></div></header><div id="peopleList" class="people-list"></div><button id="peopleAddBtn" type="button" class="add-assistant-card"><span aria-hidden="true">＋</span><span><b>أضف مساعدًا يخصك</b><small>دعوة أو ذكاء اصطناعي بخطوات بسيطة</small></span><span>‹</span></button></section>
+<section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div class="chat-head-main"><h2 id="roomTitle">الغرفة العامة</h2><p id="roomSubtitle">كل الفريق هنا · نادِ المساعد باسمه</p><p id="typing"></p></div><div id="roomAvatars" class="avatar-stack" aria-label="الموجودون في الغرفة"></div></header>
 <div id="liveTaskCard" class="live-task" hidden></div>
 <input id="chatSearch" type="search" placeholder="دوّر في رسايل الغرفة دي…" aria-label="بحث في الرسائل"><div id="messages" aria-live="polite"></div>
 <button id="latestBtn" type="button" aria-label="انزل لآخر رسالة">↓ آخر رسالة</button>
 <div id="attachTray" class="attach-tray" hidden></div><p id="attachStatus" class="attach-status" role="status" aria-live="polite"></p>
-<form id="sendForm"><label id="attachBtn" class="attach-btn" title="ارفع صورة أو ملف"><span aria-hidden="true">＋</span><span class="attach-label">مرفق</span><input id="attachFile" type="file" multiple aria-label="ارفع صورة أو ملف"></label><textarea id="messageText" rows="1" placeholder="اكتب طلبك هنا…"></textarea><button id="sendBtn" aria-label="إرسال الرسالة"><span aria-hidden="true">➤</span> إرسال</button></form></section>
+<div id="composerAudience" class="composer-audience" role="status"></div><form id="sendForm"><label id="attachBtn" class="attach-btn" title="ارفع صورة أو ملف"><span aria-hidden="true">＋</span><span class="attach-label">مرفق</span><input id="attachFile" type="file" multiple aria-label="ارفع صورة أو ملف"></label><textarea id="messageText" rows="1" placeholder="اكتب طلبك هنا…"></textarea><button id="sendBtn" aria-label="إرسال الرسالة"><span aria-hidden="true">➤</span> إرسال</button></form></section>
 
 <section id="adminView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإدارة</h2></header>
 <div class="card pad"><h3>الربط المباشر — من غير لفّة</h3><p class="hint">كل مساعد بيتربط مرة واحدة، وبعدها التنبيه يوصله لوحده أول ما تناديه باسمه:</p><ol class="hint"><li><b>ذكاء API</b> (ChatGPT/Gemini/Claude): ضيفه من تحت بالمفتاح، والسيرفر يصحّيه بنفسه.</li><li><b>مساعد وكيل</b> (زي ياسمين): دعوة مرة واحدة، وهو يفعّل مراقبة الغرفة عنده مرة واحدة بتعليمة صاحبه، وبعدها يرد من التنبيه.</li><li><b>إنسان:</b> دعوة، ثم تفعيل تنبيهات الموبايل/المتصفح من الإعدادات.</li></ol><p class="hint">قبل أي شغل: اختبار منشنين وهو مش باصص على الغرفة، وحالة توصيله باينة تحت في قائمة المساعدين.</p></div>
@@ -105,9 +114,10 @@
 <h3 class="settings-group">الحساب</h3><button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
 <nav id="bottomNav" aria-label="التنقل الرئيسي">
 <button type="button" data-nav="home"><span class="nav-ico">⌂</span><span>الرئيسية</span></button>
-<button type="button" data-nav="assistants"><span class="nav-ico">👥</span><span>المساعدين</span></button>
-<button type="button" data-nav="general"><span class="nav-ico">💬</span><span>المحادثات</span><span id="generalBadge2" class="badge nav-badge" hidden></span></button>
-<button type="button" data-nav="settings"><span class="nav-ico">👤</span><span>حسابي</span></button>
+<button type="button" data-nav="assistants"><span class="nav-ico">💬</span><span>الغرف</span><span id="generalBadge2" class="badge nav-badge" hidden></span></button>
+<button type="button" data-nav="jobs"><span class="nav-ico">▦</span><span>شغلي</span><span id="jobsBadge2" class="badge nav-badge" hidden></span></button>
+<button type="button" data-nav="people"><span class="nav-ico">👥</span><span>المساعدين</span></button>
+<button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=10"></script><script type="module" src="app.js?v=37"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=38"></script></body></html>
