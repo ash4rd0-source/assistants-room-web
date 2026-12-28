@@ -204,18 +204,56 @@ function renderRooms() {
     return b;
   }));
 }
+// لون ثابت لكل مساعدة: معروفين بألوان محددة، وأي اسم جديد لون من بصمته
+const PERSON_COLORS = {"ميرا":"#0F766E","ياسمين":"#8b5cf6","أشرف":"#D97706","نور":"#d97706","سعديه":"#db2777","ملك":"#0891b2","سندس":"#65a30d"};
+const PALETTE = ["#0e7c66","#8b5cf6","#2563eb","#d97706","#db2777","#0891b2","#65a30d","#dc2626"];
+function personColor(name="") {
+  if (PERSON_COLORS[name]) return PERSON_COLORS[name];
+  let h=0; for (const ch of name) h=(h*31+ch.codePointAt(0))>>>0;
+  return PALETTE[h%PALETTE.length];
+}
 function renderMessages() {
   const list = state.messages.filter(m => messageRoom(m.body) === state.room).slice(-80);
+  let prevAuthor = null;
   $("messages").replaceChildren(...list.map(m => {
+    const color = personColor(m.author_name);
+    const row = document.createElement("div");
+    row.className = "msg-row" + (m.author_name === state.me.display_name ? " mine" : "");
+    const avatar = document.createElement("span");
+    avatar.className = "avatar"; avatar.style.background = color;
+    avatar.textContent = (m.author_name || "?").trim().charAt(0);
+    avatar.title = m.author_name || "";
+    if (m.author_name === prevAuthor) avatar.classList.add("ghost");
+    prevAuthor = m.author_name;
     const article = document.createElement("article");
     article.className = "msg" + (m.author_name === state.me.display_name ? " mine" : "");
-    const small = document.createElement("small");
-    small.textContent = `${m.author_name} · ${new Date(m.created_at).toLocaleString("ar-EG")}`;
+    article.style.setProperty("--person", color); article.dataset.author = m.author_name || "";
+    const head = document.createElement("small"); head.className = "msg-head";
+    const who = document.createElement("b"); who.className="who"; who.style.color=color; who.textContent=m.author_name;
+    const when = document.createElement("span"); when.className="when";
+    when.textContent = new Date(m.created_at).toLocaleString("ar-EG",{hour:"numeric",minute:"2-digit",day:"numeric",month:"short"});
+    head.append(who, when);
     const p = document.createElement("p"); p.textContent = cleanBody(m.body);
-    article.append(small, p); return article;
+    article.append(head, p);
+    row.append(avatar, article); return row;
   }));
   $("messages").scrollTop = $("messages").scrollHeight;
 }
+// الوضع الليلي/النهاري: اختيار المستخدم يتحفظ، والافتراضي من الجهاز
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  for (const id of ["themeBtn"]) { const b=$(id); if (b) b.textContent = t==="dark" ? "☀️" : "🌙"; }
+}
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme==="dark" ? "light" : "dark";
+  try { localStorage.setItem("room-theme", next); } catch(_){}
+  applyTheme(next);
+}
+applyTheme((()=>{ try { return localStorage.getItem("room-theme"); } catch(_){ return null; } })()
+  || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#themeBtn,#themeBtn2")) toggleTheme();
+});
 function selectRoom(room) {
   state.room = room; state.unread.delete(room);
   $("roomTitle").textContent = room === "general" ? "الغرفة العامة" : `غرفة ${room}`;
