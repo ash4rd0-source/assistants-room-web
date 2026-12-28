@@ -1,4 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, waitingJobs, isStale, canVerify, canEditJob, canChangePlan, dailySummary, summaryLine } from "./jobs-core.js";
 
 const cfg = window.ROOM_CONFIG;
 const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
@@ -7,7 +8,8 @@ const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
 const $ = (id) => document.getElementById(id);
 const state = {
   user: null, me: null, assistants: [], messages: [], room: "general",
-  unread: new Map(), seenNotifications: new Set(), subscribed: false, starting: false
+  unread: new Map(), seenNotifications: new Set(), subscribed: false, starting: false,
+  jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false
 };
 const roomPrefix = (room) => room === "general" ? "" : `【غرفة ${room}】 `;
 const messageRoom = (body = "") => {
@@ -144,7 +146,7 @@ function updateTitle() {
   document.title = total ? `(${total}) غرفة المساعدين` : "غرفة المساعدين";
 }
 function showView(name) {
-  for (const id of ["homeView","assistantsView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
+  for (const id of ["homeView","jobsView","assistantsView","chatView","adminView","settingsView"]) $(id).hidden = id !== name + "View";
   if (name === "admin" && state.me?.is_owner && !$("adminList").children.length) loadAdmin();
   window.scrollTo(0, 0);
 }
@@ -192,7 +194,7 @@ async function loadData() {
   state.messages.forEach(m => state.seenNotifications.add(m.id));
   $("identity").textContent = `أنت تكتب باسم ${me.display_name}`;
   $("adminMenu").hidden = !me.is_owner;
-  renderRooms(); renderMessages();
+  renderRooms(); renderMessages(); loadJobs();
 }
 function subscribe() {
   if (state.subscribed) return;
@@ -491,4 +493,218 @@ $("inboxPullBtn").onclick = async () => {
       box.append(all);
     }
   } catch (err) { out.textContent = `السحب فشل: ${err.message}`; }
+};
+
+// --- Notice-style work items: left list, «مستني ردك» on top, page per job ---
+const myPerm = () => state.perms.find((x) => x.user_id === state.me?.user_id) || null;
+const nameOf = (uid) => state.participants.find((x) => x.user_id === uid)?.display_name
+  || (uid === state.me?.user_id ? state.me.display_name : "—");
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+
+async function loadJobs() {
+  try {
+    const [{ data: jobs, error }, { data: perms }] = await Promise.all([
+      supabase.from("work_items").select("*").order("updated_at", { ascending: false }).limit(200),
+      supabase.from("assistant_permissions").select("*"),
+    ]);
+    if (error) throw error;
+    state.jobs = jobs || []; state.perms = perms || []; state.jobsReady = true;
+    if (state.me?.is_owner) {
+      try { state.participants = (await adminCall("list")).participants || []; } catch (_) {}
+    }
+    if (!state.participants.length && state.me) state.participants = [state.me];
+  } catch (_) {
+    state.jobsReady = false; // tables not deployed yet: room keeps working
+  }
+  renderJobs();
+}
+function jobRow(job) {
+  const b = el("button", null, "job-row" + (job.status === "waiting_reply" ? " waiting" : "")
+    + (state.selectedJob === job.id ? " selected" : ""));
+  b.type = "button";
+  b.append(el("b", job.title));
+  const meta = el("small", `${JOB_STATUSES[job.status] || job.status} · ${nameOf(job.assignee_id)}`
+    + (isStale(job) ? " · ساكتة من يوم — مش معناها خلصت" : ""));
+  b.append(meta);
+  b.onclick = () => selectJob(job.id);
+  return b;
+}
+function renderJobs() {
+  const badge = $("jobsBadge"), waiting = waitingJobs(state.jobs);
+  if (badge) { badge.hidden = !waiting.length; badge.textContent = waiting.length; }
+  if (!$("jobsView") || $("jobsView").hidden && !state.jobsReady) { /* still update lists below */ }
+  $("jobsSummary").textContent = state.jobsReady
+    ? `ملخص النهاردة: ${summaryLine(dailySummary(state.jobs))}`
+    : "جداول الشغل لسه ما اتنشرتش على السيرفر — شغّل قسم Notice-style في schema.sql";
+  $("waitingList").replaceChildren(...(waiting.length ? waiting.map(jobRow)
+    : [el("p", "مفيش حاجة مستنية ردك ✓")]));
+  const q = ($("jobSearch").value || "").trim();
+  const list = sortJobs(state.jobs).filter((j) => !q || j.title.includes(q) || (j.brief || "").includes(q));
+  $("jobsList").replaceChildren(...(list.length ? list.map(jobRow) : [el("p", "مفيش شغلانات بعد.")]));
+  renderPerms();
+  const current = state.jobs.find((j) => j.id === state.selectedJob);
+  if (current) renderJobDetail(current);
+}
+function renderPerms() {
+  const box = $("permsList"); if (!box) return;
+  box.replaceChildren(...state.participants.map((p) => {
+    const perm = state.perms.find((x) => x.user_id === p.user_id)
+      || { access_level: "edit", scope: "assigned", plan_change: "ask" };
+    const row = el("div", null, "perm-row");
+    row.append(el("b", `${p.display_name} · ${p.role || (p.is_owner ? "owner" : "assistant")}`));
+    row.append(el("small", p.is_owner || p.role === "leader"
+      ? "وصول كامل (قائد)"
+      : `${ACCESS_LEVELS[perm.access_level]} · ${perm.scope === "all" ? "كل الشغلانات" : "شغله بس"} · ${PLAN_CHANGE[perm.plan_change]}`));
+    if (state.me?.is_owner && !p.is_owner) {
+      for (const [field, options] of [["access_level", ACCESS_LEVELS],
+          ["scope", { assigned: "شغله بس", all: "كل الشغلانات" }], ["plan_change", PLAN_CHANGE]]) {
+        const sel = document.createElement("select");
+        for (const [v, label] of Object.entries(options)) {
+          const o = el("option", label); o.value = v; o.selected = perm[field] === v; sel.append(o);
+        }
+        sel.onchange = async () => {
+          const next = { ...perm, user_id: p.user_id, [field]: sel.value, updated_by: state.me.user_id };
+          const { error } = await supabase.from("assistant_permissions").upsert(next);
+          if (error) alert(`ما اتحفظتش الصلاحية: ${error.message}`); else loadJobs();
+        };
+        row.append(sel);
+      }
+    }
+    return row;
+  }));
+}
+async function selectJob(id) {
+  state.selectedJob = id;
+  const [{ data: steps }, { data: updates }] = await Promise.all([
+    supabase.from("work_steps").select("*").eq("item_id", id).order("position"),
+    supabase.from("work_updates").select("*").eq("item_id", id).order("created_at"),
+  ]);
+  state.jobSteps = steps || []; state.jobUpdates = updates || [];
+  renderJobs();
+  $("jobDetail").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function jobAction(fn) {
+  try { await fn(); await loadJobs(); if (state.selectedJob) await selectJob(state.selectedJob); }
+  catch (e) { alert(e.message); }
+}
+function renderJobDetail(job) {
+  const box = $("jobDetail"), editable = canEditJob(job, state.me, myPerm());
+  const head = el("div");
+  head.append(el("h3", job.title));
+  const chip = el("span", JOB_STATUSES[job.status] || job.status, `chip ${job.status}`);
+  head.append(chip, el("p", `المسؤول: ${nameOf(job.assignee_id)} · عملها: ${nameOf(job.created_by)}`
+    + (job.reported_by ? ` · بلّغ إنها خلصت: ${nameOf(job.reported_by)}` : "")
+    + (job.verified_by ? ` · اتحقق منها: ${nameOf(job.verified_by)}` : "")));
+  const brief = el("div"); brief.append(el("h4", "المطلوب"), el("p", job.brief || "—"));
+  // Plan steps
+  const plan = el("div"); plan.append(el("h4", "الخطة"));
+  for (const step of state.jobSteps) {
+    const row = el("div", null, "step");
+    row.append(el("span", step.title), el("span", STEP_STATUSES[step.status] || step.status, `chip ${step.status}`));
+    if (editable) {
+      const sel = document.createElement("select");
+      for (const [v, label] of Object.entries(STEP_STATUSES)) {
+        const o = el("option", label); o.value = v; o.selected = step.status === v; sel.append(o);
+      }
+      sel.onchange = () => jobAction(async () => {
+        const { error } = await supabase.from("work_steps").update({ status: sel.value }).eq("id", step.id);
+        if (error) throw new Error(error.message);
+      });
+      row.append(sel);
+    }
+    plan.append(row);
+  }
+  if (canChangePlan(state.me, myPerm())) {
+    const form = document.createElement("form");
+    const input = document.createElement("input"); input.placeholder = "خطوة جديدة في الخطة…"; input.required = true;
+    const btn = el("button", "ضيف خطوة");
+    form.append(input, btn);
+    form.onsubmit = (e) => { e.preventDefault(); jobAction(async () => {
+      const { error } = await supabase.from("work_steps").insert({
+        item_id: job.id, title: input.value.trim(), position: state.jobSteps.length });
+      if (error) throw new Error(error.message);
+    }); };
+    plan.append(form);
+  } else if (editable) {
+    plan.append(el("small", "تغيير الخطة بإذن أشرف/القائد حسب صلاحيتك."));
+  }
+  // Done / files / updates
+  const doneSteps = state.jobSteps.filter((s) => s.status.startsWith("done"));
+  const files = state.jobUpdates.filter((u) => u.kind === "file");
+  const done = el("div"); done.append(el("h4", "اللي اتعمل والملفات"),
+    el("p", doneSteps.length ? doneSteps.map((s) => `• ${s.title} (${STEP_STATUSES[s.status]})`).join("\n") : "لسه مفيش خطوات خلصت."));
+  for (const f of files) {
+    const a = el("a", f.file_name || f.file_url); a.href = f.file_url; a.target = "_blank"; a.rel = "noopener";
+    const p = el("p"); p.append(a, el("small", ` — ${nameOf(f.author_id)}`)); done.append(p);
+  }
+  const updates = el("div"); updates.append(el("h4", "التحديثات والقرارات"));
+  for (const u of state.jobUpdates) {
+    const row = el("div", null, "update");
+    row.append(el("small", `${nameOf(u.author_id)} · ${{update:"تحديث",question:"سؤال مستني رد",decision:"قرار (تسجيله مش تنفيذ)",file:"ملف",done_report:"بلاغ خلصت",verification:"تحقق"}[u.kind] || u.kind} · ${new Date(u.created_at).toLocaleString("ar-EG")}`),
+      el("p", u.body || u.file_name || ""));
+    updates.append(row);
+  }
+  // Actions: status, reply (waiting), report done, verify
+  const actions = el("div");
+  if (editable) {
+    const form = document.createElement("form");
+    const kind = document.createElement("select");
+    for (const [v, label] of [["update","تحديث"],["question","سؤال — مستني ردك"],["decision","قرار"],["file","ملف/رابط"]]) {
+      const o = el("option", label); o.value = v; kind.append(o);
+    }
+    const body = document.createElement("textarea"); body.rows = 2;
+    body.placeholder = job.status === "waiting_reply" ? "ردك هنا…" : "اكتب تحديث…";
+    const btn = el("button", job.status === "waiting_reply" ? "ابعت الرد" : "ضيف");
+    form.append(kind, body, btn);
+    form.onsubmit = (e) => { e.preventDefault(); jobAction(async () => {
+      const text = body.value.trim(); if (!text) return;
+      const isFile = kind.value === "file";
+      const { error } = await supabase.from("work_updates").insert({
+        item_id: job.id, author_id: state.me.user_id, kind: kind.value,
+        body: isFile ? "" : text, file_url: isFile ? text : "", file_name: isFile ? text : "" });
+      if (error) throw new Error(error.message);
+      const next = kind.value === "question" ? "waiting_reply"
+        : job.status === "waiting_reply" ? "doing" : null;
+      if (next) await supabase.from("work_items").update({ status: next }).eq("id", job.id);
+    }); };
+    actions.append(form);
+    const row = el("div", null, "step");
+    for (const [label, status] of [["ابدأ/كمّل", "doing"], ["واقفة", "blocked"],
+        ["مستني ردك", "waiting_reply"], ["بلّغ إنها خلصت", "done_reported"]]) {
+      if (job.status === status) continue;
+      const b = el("button", label); b.type = "button";
+      b.onclick = () => jobAction(async () => {
+        const { error } = await supabase.from("work_items").update({ status }).eq("id", job.id);
+        if (error) throw new Error(error.message);
+        if (status === "done_reported") await supabase.from("work_updates").insert({
+          item_id: job.id, author_id: state.me.user_id, kind: "done_report",
+          body: "اتقال خلصت — مستنية تحقق أشرف/ميرا" });
+      });
+      row.append(b);
+    }
+    if (canVerify(job, state.me)) {
+      const b = el("button", "اتحقق — خلصت فعلًا ✓"); b.type = "button";
+      b.onclick = () => jobAction(async () => {
+        const { error } = await supabase.from("work_items").update({ status: "done_verified" }).eq("id", job.id);
+        if (error) throw new Error(error.message);
+        await supabase.from("work_updates").insert({ item_id: job.id, author_id: state.me.user_id,
+          kind: "verification", body: "اتحقق منها بنفسي" });
+      });
+      row.append(b);
+    }
+    actions.append(row);
+  }
+  box.replaceChildren(head, brief, plan, done, updates, actions);
+}
+$("jobSearch").oninput = renderJobs;
+$("newJobForm").onsubmit = (e) => {
+  e.preventDefault();
+  jobAction(async () => {
+    const { data, error } = await supabase.from("work_items").insert({
+      title: $("newJobTitle").value.trim(), brief: $("newJobBrief").value.trim(),
+      created_by: state.me.user_id, assignee_id: state.me.user_id }).select("id").single();
+    if (error) throw new Error(error.message);
+    $("newJobTitle").value = ""; $("newJobBrief").value = "";
+    state.selectedJob = data.id;
+  });
 };

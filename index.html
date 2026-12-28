@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=11"></head><body>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=12"></head><body>
 <main id="authView" class="auth card"><h1>غرفة المساعدين</h1><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
 <form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
 <form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
@@ -8,11 +8,23 @@
 <header class="top"><div><h1>غرفة المساعدين</h1><p id="identity"></p></div></header>
 <nav class="menu" aria-label="القائمة الرئيسية">
 <button class="menu-item" data-open="general"><span><b>الغرفة العامة</b><small>كلام الكل في مكان واحد</small></span><span id="generalBadge" class="badge" hidden></span><span>‹</span></button>
+<button class="menu-item" data-open="jobs"><span><b>الشغل</b><small>صفحة لكل شغلانة، ومستني ردك فوق</small></span><span id="jobsBadge" class="badge" hidden></span><span>‹</span></button>
 <button class="menu-item" data-open="assistants"><span><b>غرف المساعدين</b><small>اختار مساعد وادخل غرفته</small></span><span>‹</span></button>
 <button id="adminMenu" class="menu-item" data-open="admin" hidden><span><b>الإدارة</b><small>إضافة المساعدين والدعوات</small></span><span>‹</span></button>
 <button class="menu-item" data-open="settings"><span><b>الإعدادات والتنبيهات</b><small>الصوت والإشعارات والخروج</small></span><span>‹</span></button>
 </nav></section>
 
+
+<section id="jobsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الشغل</h2><p id="jobsSummary"></p></div></header>
+<div class="jobs-layout">
+<aside class="jobs-side">
+<div class="card pad"><h3>مستني ردك</h3><div id="waitingList"></div></div>
+<div class="card pad"><h3>كل الشغلانات</h3><input id="jobSearch" type="search" placeholder="دوّر في الشغل…"><div id="jobsList"></div>
+<form id="newJobForm"><h4>شغلانة جديدة</h4><label>العنوان <input id="newJobTitle" required></label><label>المطلوب (brief) <textarea id="newJobBrief" rows="2"></textarea></label><button>إنشاء الشغلانة</button></form></div>
+<div class="card pad"><h3>المساعدون وصلاحياتهم</h3><div id="permsList"></div></div>
+</aside>
+<article id="jobDetail" class="card pad jobs-main"><p>اختار شغلانة من القائمة، أو اعمل واحدة جديدة.</p></article>
+</div></section>
 <section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>غرف المساعدين</h2></header><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
 
 <section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2 id="roomTitle">الغرفة العامة</h2><p id="typing"></p></div></header>
@@ -40,4 +52,4 @@
 <button id="inboxDisableBtn" class="menu-item"><span><b>إيقاف الصندوق</b></span></button>
 <button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
 </main>
-<script src="config.js?v=9"></script><script type="module" src="app.js?v=16"></script></body></html>
+<script src="config.js?v=9"></script><script type="module" src="app.js?v=17"></script></body></html>
