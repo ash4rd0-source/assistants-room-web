@@ -47,7 +47,7 @@ export function canEditJob(job, me, perm) {
   if (!me || me.disabled) return false;
   if (me.is_owner || me.role === "leader") return true;
   if (me.role === "viewer") return false;
-  const level = perm?.access_level || "edit";
+  const level = perm?.access_level || "read";
   if (level === "read") return false;
   if (perm?.scope === "assigned") return job.assignee_id === me.user_id || job.created_by === me.user_id;
   return true;

@@ -22,22 +22,28 @@ import {
   type Provider, type TriggerMode,
 } from "./providers.ts";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-webhook-secret",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (body: unknown, status = 200) =>
+import {
+  cleanDisplayName,
+  corsHeaders,
+  createRateLimiter,
+  escapeIlike,
+  isDuplicateError,
+  timingSafeEqual,
+  validatePublicHttpsUrl,
+} from "../_shared/security.ts";
+
+const json = (req: Request, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
-    status, headers: { ...cors, "Content-Type": "application/json" },
+    status,
+    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
   });
+const ownerLimiter = createRateLimiter({ limit: 120, windowMs: 60_000 });
 
 const MAX_REPLIES_PER_HOUR = 30;
 const CONTEXT_MESSAGES = 20;
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
@@ -51,14 +57,14 @@ Deno.serve(async (req) => {
   // ---------- internal wake path ----------
   if (body?.type === "message" && body?.record?.id) {
     const secret = await webhookSecret();
-    if (!secret || req.headers.get("x-webhook-secret") !== secret) {
-      return json({ error: "unauthorized" }, 401);
+    if (!timingSafeEqual(req.headers.get("x-webhook-secret") || "", secret)) {
+      return json(req, { error: "unauthorized" }, 401);
     }
     const message = body.record;
     const { data: connectors, error } = await admin.from("ai_connectors")
       .select("*").eq("enabled", true);
-    if (error) return json({ error: `ai_connectors: ${error.message}` }, 500);
-    if (!connectors?.length) return json({ ai_replies: 0, note: "no connectors" });
+    if (error) return json(req, { error: `ai_connectors: ${error.message}` }, 500);
+    if (!connectors?.length) return json(req, { ai_replies: 0, note: "no connectors" });
 
     const aiNames = connectors.map((c: any) => c.display_name);
     const room = roomOf(message.body || "");
@@ -73,11 +79,37 @@ Deno.serve(async (req) => {
         aiAuthorNames: aiNames,
       })) continue;
 
-      // Claim once: client notify + DB webhook may both fire.
+      // Claim once: client notify + DB webhook may both fire. A failed
+      // claim may be atomically reclaimed; sent/pending may not.
       const { error: claimError } = await admin.from("ai_reply_log").insert({
         connector_id: c.id, message_id: String(message.id), status: "pending",
       });
-      if (claimError) { results.push({ name: c.display_name, skipped: "already-claimed" }); continue; }
+      if (claimError) {
+        if (!isDuplicateError(claimError)) {
+          results.push({ name: c.display_name, status: "claim_failed" });
+          continue;
+        }
+        const { data: existingLog } = await admin.from("ai_reply_log")
+          .select("status,reply_message_id")
+          .eq("connector_id", c.id).eq("message_id", String(message.id))
+          .maybeSingle();
+        if (existingLog?.reply_message_id) {
+          results.push({ name: c.display_name, skipped: "already-replied" });
+          continue;
+        }
+        if (existingLog?.status !== "failed") {
+          results.push({ name: c.display_name, skipped: "already-claimed" });
+          continue;
+        }
+        const { data: reclaimed } = await admin.from("ai_reply_log")
+          .update({ status: "pending", error: "" })
+          .eq("connector_id", c.id).eq("message_id", String(message.id))
+          .eq("status", "failed").select("id").maybeSingle();
+        if (!reclaimed) {
+          results.push({ name: c.display_name, skipped: "already-claimed" });
+          continue;
+        }
+      }
 
       const finish = async (status: string, errorText = "") => {
         await admin.from("ai_reply_log")
@@ -94,7 +126,7 @@ Deno.serve(async (req) => {
       const hourAgo = new Date(Date.now() - 3600e3).toISOString();
       const { count } = await admin.from("ai_reply_log")
         .select("id", { count: "exact", head: true })
-        .eq("connector_id", c.id).eq("status", "sent").gte("created_at", hourAgo);
+        .eq("connector_id", c.id).gte("created_at", hourAgo);
       if ((count || 0) >= MAX_REPLIES_PER_HOUR) {
         await finish("failed", "rate_limited_hour");
         results.push({ name: c.display_name, status: "rate_limited" });
@@ -132,6 +164,7 @@ Deno.serve(async (req) => {
         const res = await fetch(built.url, {
           method: "POST", headers: built.headers,
           body: JSON.stringify(built.body),
+          redirect: "manual",
           signal: AbortSignal.timeout(60000),
         });
         const data = await res.json().catch(() => ({}));
@@ -147,17 +180,39 @@ Deno.serve(async (req) => {
           continue;
         }
         const prefix = room === "general" ? "" : `【غرفة ${room}】`;
-        const { data: inserted, error: insertError } = await admin
-          .from("messages").insert({
-            author_name: c.display_name,
-            assistant_id: c.assistant_id,
-            body: prefix + text,
+        const replyRow = {
+          author_name: c.display_name,
+          assistant_id: c.assistant_id,
+          body: prefix + text,
+          client_message_id: `ai:${c.id}:${message.id}`,
+        };
+        let { data: inserted, error: insertError } = await admin
+          .from("messages").insert(replyRow)
+          .select("id, author_name, body, created_at").single();
+        if (insertError && /client_message_id|schema cache|does not exist/i
+          .test(insertError.message || "")) {
+          const fallback = await admin.from("messages").insert({
+            author_name: replyRow.author_name,
+            assistant_id: replyRow.assistant_id,
+            body: replyRow.body,
           }).select("id, author_name, body, created_at").single();
+          inserted = fallback.data;
+          insertError = fallback.error;
+        }
+        if (insertError && isDuplicateError(insertError)) {
+          await finish("sent");
+          results.push({ name: c.display_name, skipped: "already-replied" });
+          continue;
+        }
         if (insertError) {
           await finish("failed", `insert: ${insertError.message}`);
           results.push({ name: c.display_name, status: "insert_failed" });
           continue;
         }
+        await admin.from("ai_reply_log")
+          .update({ reply_message_id: String(inserted.id) })
+          .eq("connector_id", c.id).eq("message_id", String(message.id))
+          .then(() => {}, () => {});
         await finish("sent");
         replies++;
         results.push({ name: c.display_name, status: "sent" });
@@ -176,7 +231,7 @@ Deno.serve(async (req) => {
         results.push({ name: c.display_name, status: "failed" });
       }
     }
-    return json({ ai_replies: replies, results });
+    return json(req, { ai_replies: replies, results });
   }
 
   // ---------- owner-only management ----------
@@ -185,13 +240,16 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: authHeader } },
   });
   const { data: { user } } = await callerClient.auth.getUser();
-  if (!user) return json({ error: "سجل دخولك أولًا" }, 401);
+  if (!user) return json(req, { error: "سجل دخولك أولًا" }, 401);
   const { data: me } = await admin.from("room_participants")
     .select("*").eq("user_id", user.id).maybeSingle();
   if (!me || me.disabled || !me.is_owner) {
-    return json({ error: "إضافة الذكاء الاصطناعي لأشرف بس" }, 403);
+    return json(req, { error: "إضافة الذكاء الاصطناعي لأشرف بس" }, 403);
   }
 
+  if (!ownerLimiter.check(user.id).allowed) {
+    return json(req, { error: "طلبات كتير، استنى شوية", code: "rate_limited" }, 429);
+  }
   const action = String(body.action || "");
   const publicRow = (c: any) => ({
     id: c.id, display_name: c.display_name, provider: c.provider,
@@ -206,30 +264,30 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("ai_connectors")
         .select("*").order("created_at");
       if (error) throw error;
-      return json({ ok: true, connectors: (data || []).map(publicRow) });
+      return json(req, { ok: true, connectors: (data || []).map(publicRow) });
     }
 
     if (action === "connector_add") {
-      const name = String(body.display_name || "").trim().slice(0, 40);
+      const name = cleanDisplayName(body.display_name);
       const provider = body.provider;
       const apiKey = String(body.api_key || "").trim();
       const triggerMode = ["mention", "room", "all"].includes(body.trigger_mode)
         ? body.trigger_mode : "mention";
-      if (!name) return json({ error: "اسم الذكاء مطلوب" }, 400);
-      if (!isProvider(provider)) return json({ error: "نوع ذكاء غير معروف" }, 400);
-      if (apiKey.length < 10) return json({ error: "مفتاح الـAPI ناقص" }, 400);
+      if (!name) return json(req, { error: "اسم الذكاء مطلوب" }, 400);
+      if (!isProvider(provider)) return json(req, { error: "نوع ذكاء غير معروف" }, 400);
+      if (apiKey.length < 10) return json(req, { error: "مفتاح الـAPI ناقص" }, 400);
       const model = String(body.model || "").trim() ||
         PROVIDERS[provider as Provider].defaultModel;
-      if (!model) return json({ error: "اسم الموديل مطلوب للنوع ده" }, 400);
+      if (!model) return json(req, { error: "اسم الموديل مطلوب للنوع ده" }, 400);
       let baseUrl: string | null = null;
       if (provider === "openai_compatible") {
         baseUrl = validateBaseUrl(body.base_url);
-        if (!baseUrl) return json({ error: "رابط الأساس لازم https عام" }, 400);
+        if (!baseUrl) return json(req, { error: "رابط الأساس لازم https عام" }, 400);
       }
       const { data: existing } = await admin.from("room_participants")
-        .select("*").ilike("display_name", name).maybeSingle();
+        .select("*").ilike("display_name", escapeIlike(name)).maybeSingle();
       if (existing) {
-        return json({ error: "الاسم موجود في الغرفة أصلًا", participant: existing }, 409);
+        return json(req, { error: "الاسم موجود في الغرفة أصلًا", participant: existing }, 409);
       }
       // Identity first, same lock as humans: assistants row + auth user +
       // participant row, so replies post only under this AI's own name.
@@ -256,10 +314,15 @@ Deno.serve(async (req) => {
           system_prompt: String(body.system_prompt || "").trim().slice(0, 2000) || null,
           enabled: true, created_by: user.id,
         }).select("*").single();
-      if (kErr) throw kErr;
+      if (kErr) {
+        await admin.from("room_participants").delete().eq("user_id", created.user.id);
+        await admin.from("assistants").delete().eq("id", assistant.id);
+        await admin.auth.admin.deleteUser(created.user.id);
+        throw kErr;
+      }
       // Optional personal photo (direct https URL) — same rule as humans.
-      const photo = String(body.photo_url || "").trim();
-      if (/^https:\/\//.test(photo) && photo.length <= 2000) {
+      const photo = validatePublicHttpsUrl(body.photo_url) || "";
+      if (photo && photo.length <= 2000) {
         await admin.from("assistant_avatars").upsert({
           user_id: created.user.id, display_name: name, avatar_data: photo,
         }, { onConflict: "user_id" }).then(() => {}, () => {});
@@ -268,7 +331,7 @@ Deno.serve(async (req) => {
         actor_id: user.id, action: "ai_connector_add",
         target_id: created.user.id, result: "ok",
       }).then(() => {}, () => {});
-      return json({ ok: true, connector: publicRow(connector) });
+      return json(req, { ok: true, connector: publicRow(connector) });
     }
 
     if (action === "connector_set_enabled" || action === "connector_delete" ||
@@ -276,26 +339,38 @@ Deno.serve(async (req) => {
       const id = String(body.id || "");
       const { data: c } = await admin.from("ai_connectors")
         .select("*").eq("id", id).maybeSingle();
-      if (!c) return json({ error: "الذكاء مش موجود" }, 404);
+      if (!c) return json(req, { error: "الذكاء مش موجود" }, 404);
       if (action === "connector_set_enabled") {
         const { data, error } = await admin.from("ai_connectors")
           .update({ enabled: body.enabled === true, updated_at: new Date().toISOString() })
           .eq("id", id).select("*").single();
         if (error) throw error;
-        return json({ ok: true, connector: publicRow(data) });
+        return json(req, { ok: true, connector: publicRow(data) });
       }
       if (action === "connector_delete") {
         // Connector + participant disabled; message history stays.
         await admin.from("ai_connectors").delete().eq("id", id);
         await admin.from("room_participants")
           .update({ disabled: true }).eq("user_id", c.user_id);
-        return json({ ok: true });
+        await Promise.allSettled([
+          admin.from("push_subscriptions").delete().eq("user_id", c.user_id),
+          admin.from("fcm_tokens").delete().eq("user_id", c.user_id),
+          admin.from("webhook_endpoints")
+            .update({ enabled: false, updated_at: new Date().toISOString() })
+            .eq("user_id", c.user_id),
+          admin.from("inbox_subscriptions")
+            .update({ enabled: false, updated_at: new Date().toISOString() })
+            .eq("user_id", c.user_id),
+        ]);
+        return json(req, { ok: true });
       }
       const check = buildKeyCheck({
         provider: c.provider as Provider, apiKey: c.api_key, baseUrl: c.base_url,
       });
       const res = await fetch(check.url, {
-        headers: check.headers, signal: AbortSignal.timeout(15000),
+        headers: check.headers,
+        redirect: "manual",
+        signal: AbortSignal.timeout(15000),
       }).catch(() => null);
       const ok = !!res?.ok;
       await admin.from("ai_connectors").update({
@@ -303,11 +378,11 @@ Deno.serve(async (req) => {
         last_error: ok ? "" : `key_check_http_${res?.status || 0}`,
         updated_at: new Date().toISOString(),
       }).eq("id", id);
-      return json({ ok, http_status: res?.status || 0 });
+      return json(req, { ok, http_status: res?.status || 0 });
     }
 
-    return json({ error: "عملية غير معروفة" }, 400);
+    return json(req, { error: "عملية غير معروفة" }, 400);
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : "خطأ غير متوقع" }, 400);
+    return json(req, { error: e instanceof Error ? e.message : "خطأ غير متوقع" }, 400);
   }
 });

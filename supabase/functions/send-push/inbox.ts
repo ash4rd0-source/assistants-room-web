@@ -35,7 +35,7 @@ export interface InboxStore {
   listEnabledSubscriptions(userIds: string[]): Promise<InboxSubscription[]>;
   upsertSubscription(row: InboxSubscription): Promise<void>;
   setEnabled(userId: string, enabled: boolean): Promise<void>;
-  insertItem(row: Omit<InboxItemRow, "id" | "created_at" | "acked_at">): Promise<boolean>;
+  insertItem(row: Omit<InboxItemRow, "id" | "created_at" | "acked_at">): Promise<boolean | "stored" | "duplicate">;
   listPending(userId: string, limit: number): Promise<InboxItemRow[]>;
   countPending(userId: string): Promise<number>;
   ackItems(userId: string, ids: string[]): Promise<number>;
@@ -101,24 +101,41 @@ export async function storeForRecipients(
   payload: { event: string; message: { id: unknown } },
   nowSeconds: number = Math.floor(Date.now() / 1000),
 ) {
-  if (!recipientIds.length) return { inbox_stored: 0, inbox_skipped: 0 };
+  if (!recipientIds.length) {
+    return {
+      inbox_stored: 0, inbox_skipped: 0, inbox_failed: 0,
+      inbox_configured: 0, inbox_errors: {} as Record<string, number>,
+    };
+  }
   const subs = await store.listEnabledSubscriptions(recipientIds);
   const rawBody = JSON.stringify(payload);
   const timestamp = String(nowSeconds);
-  let stored = 0, skipped = 0;
+  let stored = 0, skipped = 0, failed = 0;
+  const errors: Record<string, number> = {};
   await Promise.all(subs.map(async (sub) => {
-    const inserted = await store.insertItem({
-      user_id: sub.user_id,
-      message_id: String(payload.message.id),
-      event: payload.event,
-      raw_body: rawBody,
-      signed_timestamp: timestamp,
-      signature: await signWebhook(sub.secret, timestamp, rawBody),
-    });
-    if (inserted) stored++;
-    else skipped++;
+    try {
+      const inserted = await store.insertItem({
+        user_id: sub.user_id,
+        message_id: String(payload.message.id),
+        event: payload.event,
+        raw_body: rawBody,
+        signed_timestamp: timestamp,
+        signature: await signWebhook(sub.secret, timestamp, rawBody),
+      });
+      if (inserted === true || inserted === "stored") stored++;
+      else skipped++;
+    } catch (_) {
+      failed++;
+      errors.inbox_store_failed = (errors.inbox_store_failed || 0) + 1;
+    }
   }));
-  return { inbox_stored: stored, inbox_skipped: skipped };
+  return {
+    inbox_stored: stored,
+    inbox_skipped: skipped,
+    inbox_failed: failed,
+    inbox_configured: subs.length,
+    inbox_errors: errors,
+  };
 }
 
 export function itemToResponse(row: InboxItemRow) {
@@ -136,12 +153,13 @@ export function itemToResponse(row: InboxItemRow) {
   };
 }
 
-// Retention: acked items are pruned after 7 days, unacked after 30 days,
-// opportunistically on poll (no cron needed).
+// Retention: acked items are pruned after 7 days. Unacked items are never
+// silently deleted; they remain visible as pending/dead-letter work until
+// the owner acks or an operator deliberately requeues/removes them.
 export function pruneCutoffs(nowMs: number = Date.now()) {
   return {
     ackedBeforeIso: new Date(nowMs - 7 * 86400_000).toISOString(),
-    pendingBeforeIso: new Date(nowMs - 30 * 86400_000).toISOString(),
+    pendingBeforeIso: new Date(0).toISOString(),
   };
 }
 

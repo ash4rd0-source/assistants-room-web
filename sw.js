@@ -24,7 +24,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "./", self.registration.scope).href;
+  const requested = new URL(event.notification.data?.url || "./", self.registration.scope);
+  const target = requested.href.startsWith(self.registration.scope)
+    ? requested.href
+    : self.registration.scope;
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of clients) {

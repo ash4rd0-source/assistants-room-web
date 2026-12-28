@@ -3,6 +3,7 @@
 // OpenAI-compatible endpoint. No secrets, no network here — index.ts does
 // the fetch with the owner's key, which lives service-role-only in
 // public.ai_connectors and is never returned to any client.
+import { validatePublicHttpsUrl } from "../_shared/security.ts";
 
 export type Provider = "openai" | "gemini" | "anthropic" | "openai_compatible";
 export type TriggerMode = "mention" | "room" | "all";
@@ -19,19 +20,12 @@ export function isProvider(v: unknown): v is Provider {
     v === "openai_compatible";
 }
 
+
 // Only public https base URLs for compatible endpoints (SSRF guard: no
-// localhost / private ranges / credentials in URL).
+// localhost / private ranges / credentials / ambiguous numeric hosts).
 export function validateBaseUrl(raw: unknown): string | null {
-  const s = String(raw || "").trim().replace(/\/+$/, "");
-  if (!s) return null;
-  let u: URL;
-  try { u = new URL(s); } catch { return null; }
-  if (u.protocol !== "https:" || u.username || u.password) return null;
-  const host = u.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".local") ||
-      /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === "::1") return null;
-  return s;
+  const valid = validatePublicHttpsUrl(raw);
+  return valid ? valid.replace(/\/+$/, "") : null;
 }
 
 export const roomOf = (body = "") =>

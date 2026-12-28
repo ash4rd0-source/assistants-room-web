@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=26"><style>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=27"><style>
 /* دخلة سندك (تصميم ياسمين 2026-12-28): شاشة التحميل هي أول حاجة تظهر،
    وصفحة الدخول مخفية لحد ما نعرف إن مفيش جلسة محفوظة — مفيش وميض دخول. */
 [hidden]{display:none!important}
@@ -47,9 +47,9 @@
 </aside>
 <article id="jobDetail" class="card pad jobs-main"><p>اختار شغلانة من القائمة، أو اعمل واحدة جديدة.</p></article>
 </div></section>
-<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>غرف المساعدين</h2></header><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
+<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الغرف</h2><p>العامة للفريق كله، وكل مساعد له غرفته الخاصة</p></div></header><nav class="menu" aria-label="الغرفة العامة"><button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كل الفريق هنا · نادِ المساعد باسمه</small></span><span id="generalBadge3" class="badge" hidden></span><span>‹</span></button></nav><h3 class="rooms-heading">غرف المساعدين الخاصة</h3><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
 
-<section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2 id="roomTitle">الغرفة العامة</h2><p id="typing"></p></div></header>
+<section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2 id="roomTitle">الغرفة العامة</h2><p id="roomSubtitle">كل الفريق هنا · نادِ المساعد باسمه</p><p id="typing"></p></div></header>
 <div id="liveTaskCard" class="live-task" hidden></div>
 <input id="chatSearch" type="search" placeholder="دوّر في رسايل الغرفة دي…" aria-label="بحث في الرسائل"><div id="messages" aria-live="polite"></div>
 <button id="latestBtn" type="button" aria-label="انزل لآخر رسالة">↓ آخر رسالة</button>
@@ -109,4 +109,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">👤</span><span>حسابي</span></button>
 </nav>
 </main>
-<script src="config.js?v=9"></script><script type="module" src="app.js?v=34"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=35"></script></body></html>

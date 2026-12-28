@@ -22,3 +22,20 @@ export function createNavStack(root) {
     reset(entry) { stack.length = 0; stack.push({ ...entry }); },
   };
 }
+
+
+// الخروج من الرئيسية بدوستين: الأولى تنبّه، والتانية خلال المهلة تخرج.
+export function createExitGuard(windowMs = 2000) {
+  let armedAt = 0;
+  return {
+    press(now = Date.now()) {
+      if (armedAt && now - armedAt <= windowMs) {
+        armedAt = 0;
+        return true;
+      }
+      armedAt = now;
+      return false;
+    },
+    reset() { armedAt = 0; },
+  };
+}

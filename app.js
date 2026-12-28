@@ -1,5 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { createNavStack } from "./nav-core.js";
+import { createExitGuard, createNavStack } from "./nav-core.js";
 import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, waitingJobs, isStale, canVerify, canEditJob, canChangePlan, dailySummary, summaryLine, liveTaskModel } from "./jobs-core.js";
 import { displayBody, formatAttachment, formatBytes, parseAttachments, validatePendingFiles } from "./attachments-core.js";
 
@@ -64,9 +64,28 @@ function applyNav(entry) {
 }
 // زرار رجوع أندرويد/المتصفح: true لو رجعنا الرئيسية، false لو فيها أصلًا فيخرج
 let suppressPop = false;
+const exitGuard = createExitGuard(2000);
+function showBackHint() {
+  let hint = document.getElementById("backHint");
+  if (!hint) {
+    hint = document.createElement("div");
+    hint.id = "backHint";
+    hint.className = "back-hint";
+    hint.setAttribute("role", "status");
+    document.body.append(hint);
+  }
+  hint.textContent = "دوس رجوع مرة كمان للخروج";
+  hint.hidden = false;
+  clearTimeout(showBackHint.timer);
+  showBackHint.timer = setTimeout(() => { hint.hidden = true; }, 2000);
+}
 window.handleBack = () => {
   const r = navStack.back();
-  if (!r) return false;
+  if (!r) {
+    if (exitGuard.press()) return false;
+    showBackHint();
+    return true;
+  }
   applyNav(r.entry);
   // استهلك كل خطوات التاريخ مرة واحدة عشان الرجوع اللي بعده يخرج على طول
   suppressPop = true;
@@ -250,6 +269,7 @@ function renderRooms() {
   const generalCount = state.unread.get("general") || 0;
   $("generalBadge").hidden = !generalCount; $("generalBadge").textContent = generalCount;
   const gb2 = $("generalBadge2"); if (gb2) { gb2.hidden = !generalCount; gb2.textContent = generalCount; }
+  const gb3 = $("generalBadge3"); if (gb3) { gb3.hidden = !generalCount; gb3.textContent = generalCount; }
   $("rooms").replaceChildren(...rooms().filter(room => room !== "general").map(room => {
     const b = document.createElement("button"); b.type = "button";
     b.className = "menu-item";
@@ -260,7 +280,17 @@ function renderRooms() {
     const bname=document.createElement("b"); bname.textContent=`غرفة ${room}`;
     const count0 = state.unread.get(room) || 0;
     const sub=document.createElement("small");
-    sub.textContent = count0 ? `${count0} رسالة جديدة مستنياك` : "مفيش رسايل جديدة";
+    const last = [...state.messages].reverse()
+      .find((m) => messageRoom(m.body) === room);
+    const lastText = last ? cleanBody(last.body).replace(/\s+/g, " ").slice(0, 64) : "";
+    const lastTime = last
+      ? new Date(last.created_at).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })
+      : "";
+    sub.textContent = count0
+      ? `${count0} رسالة جديدة مستنياك${lastText ? ` · ${lastText}` : ""}`
+      : lastText
+      ? `${last.author_name}: ${lastText}${lastTime ? ` · ${lastTime}` : ""}`
+      : "غرفة خاصة بينك وبينه وبين أشرف";
     label.append(bname, sub);
     b.append(av, label);
     const count = count0;
@@ -447,6 +477,7 @@ async function uploadPendingAttachments() {
         name: item.file.name,
         type: item.file.type || "application/octet-stream",
         size: item.file.size,
+        room: state.room,
       });
       const { error } = await supabase.storage.from(signed.bucket)
         .uploadToSignedUrl(signed.path, signed.token, item.file, {
@@ -467,12 +498,18 @@ async function uploadPendingAttachments() {
 function renderMessages() {
   const box = $("messages");
   const nearBottom = !box.children.length || box.scrollHeight - box.scrollTop - box.clientHeight < 160;
-  const q = ($("chatSearch")?.value || "").trim();
+  const normalizeSearch = (value = "") => String(value)
+    .replace(/[\u064b-\u0652\u0640]/g, "")
+    .replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .toLowerCase();
+  const q = normalizeSearch(($("chatSearch")?.value || "").trim());
   let list = state.messages.filter(m => messageRoom(m.body) === state.room);
-  if (q) list = list.filter(m => cleanBody(m.body).includes(q) || (m.author_name||"").includes(q));
+  if (q) list = list.filter(m =>
+    normalizeSearch(cleanBody(m.body)).includes(q) ||
+    normalizeSearch(m.author_name || "").includes(q));
   list = list.slice(-80);
   const nodes = [];
-  let prevAuthor = null, prevDay = "";
+  let prevAuthor = null, prevDay = "", prevTime = 0;
   if (q && !list.length) {
     const empty = document.createElement("p"); empty.className = "day-sep";
     empty.textContent = "مفيش رسايل مطابقة للبحث ده"; nodes.push(empty);
@@ -481,19 +518,23 @@ function renderMessages() {
     const when = new Date(m.created_at);
     const day = when.toDateString();
     if (day !== prevDay) {
-      prevDay = day; prevAuthor = null;
+      prevDay = day; prevAuthor = null; prevTime = 0;
       const sep = document.createElement("div"); sep.className = "day-sep";
       sep.textContent = dayLabel(when); nodes.push(sep);
     }
     const color = personColor(m.author_name);
+    const grouped = m.author_name === prevAuthor &&
+      when.getTime() - prevTime <= 5 * 60_000;
     const row = document.createElement("div");
-    row.className = "msg-row" + (m.author_name === state.me.display_name ? " mine" : "");
+    row.className = "msg-row" + (m.author_name === state.me.display_name ? " mine" : "")
+      + (grouped ? " grouped" : " group-start");
     const avatar = document.createElement("span");
     avatar.className = "avatar"; avatar.style.background = color; avatar.style.setProperty("--person", color);
     fillAvatar(avatar, m.author_name);
     avatar.title = m.author_name || "";
-    if (m.author_name === prevAuthor) avatar.classList.add("ghost");
+    if (grouped) avatar.classList.add("ghost");
     prevAuthor = m.author_name;
+    prevTime = when.getTime();
     const article = document.createElement("article");
     article.className = "msg" + (m.author_name === state.me.display_name ? " mine" : "");
     article.style.setProperty("--person", color); article.dataset.author = m.author_name || "";
@@ -502,6 +543,7 @@ function renderMessages() {
     const time = document.createElement("span"); time.className="when";
     time.textContent = when.toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});
     head.append(who, time);
+    if (grouped) head.hidden = true;
     const parsed = parseAttachments(m.body.replace(/^【غرفة [^】]+】\s*/, ""));
     const p = document.createElement("p"); fillBody(p, parsed.text);
     if (!parsed.text) p.hidden = true;
@@ -543,13 +585,20 @@ document.addEventListener("click", (e) => {
 function selectRoom(room) {
   state.room = room; state.unread.delete(room);
   $("roomTitle").textContent = room === "general" ? "الغرفة العامة" : `غرفة ${room}`;
+  const subtitle = $("roomSubtitle");
+  if (subtitle) {
+    subtitle.textContent = room === "general"
+      ? "كل الفريق هنا · نادِ المساعد باسمه"
+      : `خاصة بين أشرف و${room} · الرد هنا يوصله مباشرة`;
+  }
+  restoreDraft(room);
   renderRooms(); renderMessages(); updateTitle(); navPush({ view: "chat", room }); showView("chat");
 }
 async function loadData() {
   const [{ data: me, error: meError }, { data: assistants }, { data: messages }] = await Promise.all([
     supabase.from("room_participants").select("*").eq("user_id", state.user.id).single(),
     supabase.from("assistants").select("*").order("name"),
-    supabase.from("messages").select("id,author_name,body,created_at").order("created_at", { ascending: false }).limit(100)
+    supabase.from("messages").select("id,author_name,body,created_at").order("created_at", { ascending: false }).limit(200)
   ]);
   if (meError || !me) throw new Error("حسابك غير مربوط بهوية في الغرفة.");
   if (me.disabled) throw new Error("حسابك معطل. كلم أشرف.");
@@ -558,7 +607,7 @@ async function loadData() {
   state.messages.forEach(m => state.seenNotifications.add(m.id));
   $("identity").textContent = `أنت تكتب باسم ${me.display_name}`;
   $("adminMenu").hidden = !me.is_owner;
-  renderRooms(); renderMessages(); loadJobs(); inboxAutoLoop();
+  renderRooms(); renderMessages(); loadJobs();
 }
 function subscribe() {
   if (state.subscribed) return;
@@ -588,12 +637,20 @@ async function showApp(session) {
 async function claimInviteIfPresent() {
   const token = new URLSearchParams(location.search).get("invite");
   if (!token) return false;
+  // The token leaves the address bar/history before any network call.
+  history.replaceState(null, "", location.origin + location.pathname);
   setStatus("بنفعّل دعوتك…");
   const { data, error } = await supabase.functions.invoke(cfg.adminFunction, {
     body: { action: "claim_invite", token, redirectTo: location.origin + location.pathname }
   });
-  if (error || !data?.action_link) { showAuth("رابط الدعوة غير صالح أو منتهي أو مستخدم."); return true; }
-  location.replace(data.action_link);
+  let actionLink = "";
+  try {
+    const parsed = new URL(data?.action_link || "");
+    if (parsed.protocol === "https:" &&
+        parsed.hostname.endsWith(".supabase.co")) actionLink = parsed.href;
+  } catch (_) {}
+  if (error || !actionLink) { showAuth("رابط الدعوة غير صالح أو منتهي أو مستخدم."); return true; }
+  location.replace(actionLink);
   return true;
 }
 async function adminCall(action, payload = {}) {
@@ -656,6 +713,20 @@ $("passwordForm").onsubmit = async (e) => {
   });
   if (error) setStatus(error.message);
 };
+const draftKey = (room) => `sanadak-draft:${room}`;
+function restoreDraft(room) {
+  const ta = $("messageText");
+  if (!ta) return;
+  try { ta.value = localStorage.getItem(draftKey(room)) || ""; }
+  catch (_) { ta.value = ""; }
+  ta.dispatchEvent(new Event("input"));
+}
+$("messageText")?.addEventListener("input", (e) => {
+  try {
+    if (e.target.value) localStorage.setItem(draftKey(state.room), e.target.value);
+    else localStorage.removeItem(draftKey(state.room));
+  } catch (_) {}
+});
 $("attachFile").onchange = (e) => { addPendingFiles(e.target.files); e.target.value = ""; };
 $("messageText").addEventListener("paste", (e) => {
   const files = [...(e.clipboardData?.files || [])];
@@ -674,21 +745,64 @@ $("sendForm").onsubmit = async (e) => {
   try {
     const metas = await uploadPendingAttachments();
     const bodyText = [text, ...metas.map(formatAttachment)].filter(Boolean).join("\n");
-    const { data: inserted, error } = await supabase.from("messages").insert({
+    const clientMessageId = crypto.randomUUID();
+    const row = {
       author_name: state.me.display_name, assistant_id: state.me.assistant_id,
-      body: roomPrefix(state.room) + bodyText
-    }).select("id").single();
-    if (error) throw new Error(error.message);
+      body: roomPrefix(state.room) + bodyText,
+      client_message_id: clientMessageId,
+    };
+    let inserted = null, insertError = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const result = await supabase.from("messages").insert(row)
+        .select("id").single();
+      inserted = result.data;
+      insertError = result.error;
+      if (!insertError) break;
+      if (/client_message_id|schema cache|does not exist/i
+        .test(insertError.message || "")) {
+        const { client_message_id, ...legacyRow } = row;
+        const fallback = await supabase.from("messages").insert(legacyRow)
+          .select("id").single();
+        inserted = fallback.data;
+        insertError = fallback.error;
+        break;
+      }
+      if (/duplicate|unique/i.test(insertError.message || "")) {
+        const existing = await supabase.from("messages").select("id")
+          .eq("client_message_id", clientMessageId).maybeSingle();
+        if (existing.data) { inserted = existing.data; insertError = null; }
+        break;
+      }
+      if (attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 700));
+      }
+    }
+    if (insertError) throw new Error(insertError.message);
     for (const item of state.pendingAttachments) {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     }
     state.pendingAttachments = []; renderAttachTray();
     $("messageText").value = ""; $("typing").textContent = "";
+    try { localStorage.removeItem(draftKey(state.room)); } catch (_) {}
     $("attachStatus").textContent = metas.length ? "اتبعتت بالمرفقات ✓" : "";
     $("messageText").focus();
-    // Ask server to push everyone else. Fire-and-forget; the DB webhook (if
-    // configured) is the backstop and push_log dedupes double sends.
-    if (inserted?.id) pushCall("notify", { message_id: inserted.id }).catch(() => {});
+    // Ask the server to wake everyone else. Bounded retry only when the
+    // server says retryable or the transport failed; channel dedupe makes
+    // a repeat notify safe for webhook/inbox and push is claim-guarded.
+    if (inserted?.id) {
+      (async () => {
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            const result = await pushCall("notify", { message_id: inserted.id });
+            if (!result?.retryable) return;
+          } catch (_) {
+            if (attempt === 3) break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, attempt * 900));
+        }
+        $("typing").textContent = "الرسالة اتبعتت، بس تأكيد التنبيه ما وصلش";
+      })();
+    }
   } catch (err) {
     // النص والمرفقات يفضلوا مكانهم عشان يعيد المحاولة من غير ما يضيعوا
     $("typing").textContent = `ما اتبعتتش: ${err.message}`;
@@ -816,6 +930,12 @@ function deliveryText(d) {
   if (!channels.length) return "⚠ مفيش قناة تنبيه مفعّلة";
   let t = `التنبيه: ${channels.join(" + ")}`;
   if (d.inbox_pending) t += ` · ${d.inbox_pending} مستني تأكيد`;
+  if (d.webhook_failed) t += ` · ${d.webhook_failed} webhook فشل`;
+  if (d.webhook_pending) t += ` · ${d.webhook_pending} webhook شغال`;
+  if (d.oldest_inbox_pending_at) {
+    t += ` · أقدم مستني من ${new Date(d.oldest_inbox_pending_at)
+      .toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
+  }
   if (d.last_inbox_ack_at) t += ` · آخر تأكيد ${new Date(d.last_inbox_ack_at).toLocaleString("ar-EG",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}`;
   else if (d.inbox_enabled) t += " · لسه مفيش تأكيد استلام";
   return t;
@@ -874,26 +994,9 @@ $("addAiForm") && ($("addAiForm").onsubmit = async (e) => {
 });
 $("chatSearch")?.addEventListener("input", renderMessages);
 
-// الصندوق يسحب لوحده طول ما الغرفة مفتوحة (long-poll + ack): مفيش زرار
-// سحب يدوي تاني. بره الغرفة، الإيقاظ على صاحب المساعد (هوك/ويبهوك/دفع)
-// أو على السيرفر نفسه لذكاء الـAPI.
-let inboxLoopStarted = false;
-async function inboxAutoLoop() {
-  if (inboxLoopStarted) return; inboxLoopStarted = true;
-  for (;;) {
-    try {
-      if (!state.me) { await new Promise(r => setTimeout(r, 5000)); continue; }
-      const r = await pushCall("inbox_poll", { wait_seconds: 25, limit: 20 });
-      const items = r.items || r.events || [];
-      if (items.length) {
-        await pushCall("inbox_ack", { ids: items.map(i => i.id) }).catch(() => {});
-      }
-    } catch (_) {
-      // الصندوق مش مفعّل للحساب ده أو الشبكة وقعت: استنى وحاول تاني بهدوء
-      await new Promise(r => setTimeout(r, 30000));
-    }
-  }
-}
+// الصندوق المُدار لا يُسحب ولا يُؤكَّد تلقائيًا من الصفحة المفتوحة:
+// السحب مش معالجة، والتأكيد حق المساعد الخارجي بعد ما يعالج الحدث.
+// الصفحة نفسها بتتحدث بـRealtime، والسحب اليدوي في الإعدادات للفحص بس.
 
 if (!(await claimInviteIfPresent())) {
   // دخول محفوظ: لو الجلسة موجودة أو اتجددت ندخل على طول من غير ما نطلب دخول.
@@ -1137,7 +1240,10 @@ function jobRow(job) {
     + (state.selectedJob === job.id ? " selected" : ""));
   b.type = "button";
   b.append(el("b", job.title));
+  const due = job.due_at ? new Date(job.due_at) : null;
+  const overdue = due && due < new Date() && !job.status.startsWith("done");
   const meta = el("small", `${JOB_STATUSES[job.status] || job.status} · ${nameOf(job.assignee_id)}`
+    + (due ? ` · المعاد ${due.toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${overdue ? " — فات" : ""}` : "")
     + (isStale(job) ? " · ساكتة من يوم — مش معناها خلصت" : ""));
   b.append(meta);
   b.onclick = () => selectJob(job.id);
@@ -1205,7 +1311,7 @@ function renderPerms() {
   const box = $("permsList"); if (!box) return;
   box.replaceChildren(...state.participants.map((p) => {
     const perm = state.perms.find((x) => x.user_id === p.user_id)
-      || { access_level: "edit", scope: "assigned", plan_change: "ask" };
+      || { access_level: "read", scope: "assigned", plan_change: "ask" };
     const row = el("div", null, "perm-row");
     row.append(el("b", `${p.display_name} · ${p.role || (p.is_owner ? "owner" : "assistant")}`));
     row.append(el("small", p.is_owner || p.role === "leader"
@@ -1253,6 +1359,9 @@ function renderJobDetail(job) {
     + (job.reported_by ? ` · بلّغ إنها خلصت: ${nameOf(job.reported_by)}` : "")
     + (job.verified_by ? ` · اتحقق منها: ${nameOf(job.verified_by)}` : "")));
   const brief = el("div"); brief.append(el("h4", "المطلوب"), el("p", job.brief || "—"));
+  const nextStep = state.jobSteps.find((step) => !step.status.startsWith("done"));
+  brief.append(el("p", `الخطوة الجاية: ${nextStep ? nextStep.title : "مفيش خطوة مفتوحة"}`
+    + (job.due_at ? ` · المعاد: ${new Date(job.due_at).toLocaleString("ar-EG")}` : " · مفيش معاد متحدد")));
   // Plan steps
   const plan = el("div"); plan.append(el("h4", "الخطة"));
   for (const step of state.jobSteps) {
@@ -1291,8 +1400,23 @@ function renderJobDetail(job) {
   const done = el("div"); done.append(el("h4", "اللي اتعمل والملفات"),
     el("p", doneSteps.length ? doneSteps.map((s) => `• ${s.title} (${STEP_STATUSES[s.status]})`).join("\n") : "لسه مفيش خطوات خلصت."));
   for (const f of files) {
-    const a = el("a", f.file_name || f.file_url); a.href = f.file_url; a.target = "_blank"; a.rel = "noopener";
-    const p = el("p"); p.append(a, el("small", ` — ${nameOf(f.author_id)}`)); done.append(p);
+    const p = el("p");
+    let safeUrl = "";
+    try {
+      const parsed = new URL(f.file_url || "");
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password) {
+        safeUrl = parsed.href;
+      }
+    } catch (_) {}
+    if (safeUrl) {
+      const a = el("a", f.file_name || safeUrl);
+      a.href = safeUrl; a.target = "_blank"; a.rel = "noopener noreferrer";
+      p.append(a);
+    } else {
+      p.append(el("span", f.file_name || f.file_url || "ملف"));
+    }
+    p.append(el("small", ` — ${nameOf(f.author_id)}`));
+    done.append(p);
   }
   const updates = el("div"); updates.append(el("h4", "التحديثات والقرارات"));
   for (const u of state.jobUpdates) {
@@ -1316,6 +1440,14 @@ function renderJobDetail(job) {
     form.onsubmit = (e) => { e.preventDefault(); jobAction(async () => {
       const text = body.value.trim(); if (!text) return;
       const isFile = kind.value === "file";
+      if (isFile) {
+        let parsed;
+        try { parsed = new URL(text); } catch (_) { parsed = null; }
+        if (!parsed || parsed.protocol !== "https:" ||
+            parsed.username || parsed.password) {
+          throw new Error("رابط الملف لازم يكون https مباشر وآمن");
+        }
+      }
       const { error } = await supabase.from("work_updates").insert({
         item_id: job.id, author_id: state.me.user_id, kind: kind.value,
         body: isFile ? "" : text, file_url: isFile ? text : "", file_name: isFile ? text : "" });

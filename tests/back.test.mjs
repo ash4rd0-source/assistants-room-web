@@ -1,4 +1,4 @@
-import { createNavStack } from "../nav-core.js";
+import { createExitGuard, createNavStack } from "../nav-core.js";
 let pass=0,fail=0; const ok=(n,c)=>{c?pass++:fail++;console.log(c?"✓":"✗",n)};
 const nav=createNavStack({view:"home"});
 ok("back at home root = exit allowed",nav.back()===null);
@@ -14,4 +14,8 @@ nav.push({view:"jobs",job:null});
 ok("duplicate push ignored",nav.push({view:"jobs",job:null})===false&&nav.depth()===2);
 r=nav.back();
 ok("back one deep -> home, 1 step",r.entry.view==="home"&&r.steps===1&&nav.back()===null);
+const guard=createExitGuard(2000);
+ok("first back at home only arms exit",guard.press(1000)===false);
+ok("second back inside window exits",guard.press(2500)===true);
+ok("late second back re-arms instead of exiting",guard.press(1000)===false&&guard.press(4000)===false);
 console.log(`${pass}/${pass+fail}`); if(fail)process.exit(1);
