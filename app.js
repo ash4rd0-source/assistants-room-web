@@ -435,7 +435,23 @@ $("testNotifyBtn").onclick = async () => {
 };
 $("signOutBtn").onclick = () => supabase.auth.signOut();
 // رفع الصورة الشخصية: تتقص مربع وتتصغر على الجهاز قبل ما تتحفظ،
-// فمفيش صورة كبيرة ولا بيانات زيادة بتتسافر.
+// فمفيش صورة كبيرة ولا بيانات زيادة بتتسافر. أو رابط صورة مباشر https:
+// بنعاينه الأول، ولو ينفع نحوّله لصورة صغيرة محفوظة، ولو الموقع مانع
+// التحويل (CORS) بنحفظ الرابط نفسه بعد التأكد إنه صورة بتفتح فعلًا.
+async function saveAvatar(value) {
+  const { error } = await supabase.from("assistant_avatars").upsert({
+    user_id: state.user.id, display_name: state.me.display_name,
+    avatar_data: value, updated_at: new Date().toISOString()
+  }, { onConflict: "user_id" });
+  if (error) throw error;
+  state.avatars[state.me.display_name] = value;
+  renderMyAvatar(); renderRooms(); renderMessages();
+}
+function avatarSaveError(st, err) {
+  st.textContent = /assistant_avatars|schema cache|does not exist/i.test(err.message || "")
+    ? "حفظ الصور لسه بيتجهز على السيرفر — جرّب بعد شوية."
+    : `ما اتحفظتش الصورة: ${err.message}`;
+}
 $("avatarFile").onchange = async (e) => {
   const file = e.target.files?.[0]; e.target.value = "";
   if (!file || !state.me) return;
@@ -448,17 +464,46 @@ $("avatarFile").onchange = async (e) => {
     let dataUrl = canvas.toDataURL("image/jpeg", 0.82);
     if (dataUrl.length > 110000) dataUrl = canvas.toDataURL("image/jpeg", 0.6);
     if (dataUrl.length > 120000) throw new Error("الصورة كبيرة أوي، جرّب صورة أصغر.");
-    const { error } = await supabase.from("assistant_avatars").upsert({
-      user_id: state.user.id, display_name: state.me.display_name,
-      avatar_data: dataUrl, updated_at: new Date().toISOString()
-    }, { onConflict: "user_id" });
-    if (error) throw error;
-    state.avatars[state.me.display_name] = dataUrl;
-    renderMyAvatar(); renderRooms(); renderMessages();
+    await saveAvatar(dataUrl);
+  } catch (err) { avatarSaveError(st, err); }
+};
+$("avatarUrlForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!state.me) return;
+  const st = $("avatarState");
+  const raw = $("avatarUrl").value.trim();
+  let url;
+  try { url = new URL(raw); } catch (_) { st.textContent = "الرابط مش سليم — حط رابط صورة مباشر يبدأ بـ https://"; return; }
+  if (url.protocol !== "https:" || raw.length > 2000) {
+    st.textContent = "لازم رابط https مباشر لصورة، مش رابط صفحة."; return;
+  }
+  st.textContent = "بنعاين الصورة من الرابط…";
+  const load = (cors) => new Promise((resolve, reject) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("load"));
+    img.src = url.href;
+  });
+  try {
+    let value = url.href;
+    try {
+      const img = await load(true);
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      if (!side) throw new Error("load");
+      const canvas = document.createElement("canvas"); canvas.width = canvas.height = 256;
+      canvas.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+      let dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      if (dataUrl.length > 110000) dataUrl = canvas.toDataURL("image/jpeg", 0.6);
+      if (dataUrl.length <= 120000) value = dataUrl;
+    } catch (_) {
+      await load(false); // مش صورة أو مش بتفتح: هيقع هنا برسالة واضحة
+    }
+    await saveAvatar(value);
+    $("avatarUrl").value = "";
   } catch (err) {
-    st.textContent = /assistant_avatars|schema cache|does not exist/i.test(err.message || "")
-      ? "رفع الصور لسه بيتجهز على السيرفر — جرّب بعد شوية."
-      : `ما اتحفظتش الصورة: ${err.message}`;
+    if (err.message === "load") st.textContent = "الرابط ده ما فتحش كصورة — حط رابط مباشر لملف صورة https.";
+    else avatarSaveError(st, err);
   }
 };
 $("avatarRemoveBtn").onclick = async () => {

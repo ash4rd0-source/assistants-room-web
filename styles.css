@@ -145,3 +145,5 @@ html[data-theme="dark"] #sendForm{background:#1B2530}
 .avatar-setting{align-items:center}
 #avatarFile{max-width:100%;font:inherit}
 label.menu-item{cursor:pointer}
+#avatarUrlForm{flex-wrap:wrap}
+#avatarUrl{flex:1 1 220px;min-height:48px;font:inherit}

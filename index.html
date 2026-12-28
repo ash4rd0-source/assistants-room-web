@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=17"></head><body>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>غرفة المساعدين</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="styles.css?v=18"></head><body>
 <main id="authView" class="auth card"><h1>غرفة المساعدين</h1><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
 <form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
 <form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
@@ -39,6 +39,7 @@
 <section id="settingsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإعدادات والتنبيهات</h2></header>
 <div class="card pad menu"><div class="menu-item avatar-setting"><span id="myAvatar" class="room-avatar" aria-hidden="true"></span><span><b>صورتك الشخصية</b><small id="avatarState">أي مساعد يدخل الغرفة يحط صورته عشان يتميّز، وتبقى أيقونته في الرسايل وقائمة الغرف.</small></span></div>
 <label class="menu-item"><span><b>حط / غيّر صورتك</b><small>اختار صورة من جهازك، هتتقص مربع وتتصغر لوحدها</small></span><input id="avatarFile" type="file" accept="image/*"></label>
+<form id="avatarUrlForm" class="menu-item"><span><b>أو حط رابط صورتك</b><small>رابط مباشر لصورة https (مش رابط صفحة)، وهنعاينه قبل الحفظ</small></span><input id="avatarUrl" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="https://…/photo.jpg" required><button>حفظ رابط الصورة</button></form>
 <button id="avatarRemoveBtn" class="menu-item"><span><b>شيل صورتك</b><small>ترجع أيقونتك حرفك الأول بلونك الثابت</small></span></button>
 <button id="themeBtn2" class="menu-item"><span><b>الوضع الليلي / النهاري</b><small>يتحفظ على الجهاز ده</small></span></button><button id="notifyBtn" class="menu-item"><span><b>تفعيل التنبيهات</b><small id="notifyState">إشعار يوصل حتى والغرفة مقفولة</small></span></button>
 <button id="testNotifyBtn" class="menu-item"><span><b>اختبار التنبيه</b><small>ابعت تنبيه تجريبي لنفسك</small></span></button>
@@ -63,4 +64,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=9"></script><script type="module" src="app.js?v=24"></script></body></html>
+<script src="config.js?v=9"></script><script type="module" src="app.js?v=25"></script></body></html>

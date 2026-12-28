@@ -391,15 +391,29 @@ create trigger work_item_guard_trg before update on public.work_items
 -- their own personal photo; it becomes their icon in messages and the room
 -- list so each is distinct. One row per account: the owner writes only
 -- their own row, every signed-in participant reads all rows. The photo is
--- a small square JPEG data URL produced client-side (256px), capped here.
+-- a small square JPEG data URL produced client-side (256px), capped here,
+-- or a direct https image URL the owner pasted in settings (Yasmin's route
+-- when she cannot upload a file), capped at 2000 chars.
 -- Run this section in Supabase SQL Editor (project assistants-room).
 create table if not exists public.assistant_avatars (
   user_id uuid primary key references public.room_participants(user_id) on delete cascade,
   display_name text not null,
-  avatar_data text not null check (char_length(avatar_data) <= 120000
-    and avatar_data like 'data:image/jpeg;base64,%'),
+  avatar_data text not null check (
+    (char_length(avatar_data) <= 120000
+      and avatar_data like 'data:image/jpeg;base64,%')
+    or (char_length(avatar_data) <= 2000
+      and avatar_data like 'https://%')),
   updated_at timestamptz not null default now()
 );
+-- If the table was created earlier with the data-URL-only check, widen it.
+alter table public.assistant_avatars
+  drop constraint if exists assistant_avatars_avatar_data_check;
+alter table public.assistant_avatars
+  add constraint assistant_avatars_avatar_data_check check (
+    (char_length(avatar_data) <= 120000
+      and avatar_data like 'data:image/jpeg;base64,%')
+    or (char_length(avatar_data) <= 2000
+      and avatar_data like 'https://%'));
 alter table public.assistant_avatars enable row level security;
 drop policy if exists "participants read avatars" on public.assistant_avatars;
 create policy "participants read avatars" on public.assistant_avatars
