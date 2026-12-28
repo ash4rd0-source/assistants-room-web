@@ -99,3 +99,25 @@ html[data-theme="dark"] #bottomNav button.active{background:#2ea88a26}
  #bottomNav{left:50%;right:auto;transform:translateX(-50%);width:min(640px,94vw);bottom:14px;border:1px solid var(--line);border-radius:22px;padding-bottom:6px}
  .chat{height:calc(100dvh - var(--nav-h) - 28px)}
 }
+
+/* --- روح بساطة جيبك 2026-12-28: بطاقات واضحة، خط عربي كبير، تباين مضمون --- */
+body{font-size:17px;line-height:1.55}
+html[data-theme="dark"]{--muted:#B9C9C0;--line:#3A4756}
+:root{--muted:#4B5A53}
+.card{border:1px solid var(--line)}
+.menu-item{justify-content:flex-start;gap:14px}
+.menu-item>span:nth-child(2){flex:1;min-width:0}
+.menu-item b{font-size:18px}
+.menu-item small{font-size:14px}
+.card-ico{flex:0 0 48px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:#1466531A}
+html[data-theme="dark"] .card-ico{background:#2ea88a2E}
+.room-avatar{flex:0 0 52px;width:52px;height:52px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px;border:3px solid var(--surface);box-shadow:0 0 0 2px var(--line)}
+.avatar{flex-basis:40px;width:40px;height:40px;font-size:17px}
+.msg p{font-size:17.5px;line-height:1.6}
+.msg .who{font-size:14.5px}
+.msg-head .when{font-size:12.5px}
+#bottomNav button{font-size:13px;min-height:58px}
+#bottomNav button.active{box-shadow:inset 0 0 0 2px var(--accent)}
+.top h1{font-size:26px}.top h2{font-size:23px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.job-row b{font-size:16.5px}.job-row small{font-size:13.5px}

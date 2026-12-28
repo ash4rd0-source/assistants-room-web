@@ -205,10 +205,17 @@ function renderRooms() {
   $("rooms").replaceChildren(...rooms().filter(room => room !== "general").map(room => {
     const b = document.createElement("button"); b.type = "button";
     b.className = "menu-item";
+    const av = document.createElement("span");
+    av.className = "room-avatar"; av.style.background = personColor(room);
+    av.textContent = (room || "?").trim().charAt(0); av.setAttribute("aria-hidden","true");
     const label = document.createElement("span");
-    label.innerHTML = ""; const bname=document.createElement("b"); bname.textContent=`غرفة ${room}`; label.append(bname);
-    b.append(label);
-    const count = state.unread.get(room) || 0;
+    const bname=document.createElement("b"); bname.textContent=`غرفة ${room}`;
+    const count0 = state.unread.get(room) || 0;
+    const sub=document.createElement("small");
+    sub.textContent = count0 ? `${count0} رسالة جديدة مستنياك` : "مفيش رسايل جديدة";
+    label.append(bname, sub);
+    b.append(av, label);
+    const count = count0;
     if (count) { const s = document.createElement("span"); s.className = "badge"; s.textContent = count; b.append(s); }
     b.onclick = () => selectRoom(room);
     return b;
