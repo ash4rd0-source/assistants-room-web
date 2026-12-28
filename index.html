@@ -1,5 +1,25 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=25"></head><body>
-<main id="authView" class="auth card"><div class="brand"><img class="brand-ico" src="icon.svg" alt=""><div><h1>سندك</h1><p class="brand-sub">غرفة المساعدين</p></div></div><p id="sessionState" class="hint" role="status">بنفتح جلستك المحفوظة…</p><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=26"><style>
+/* دخلة سندك (تصميم ياسمين 2026-12-28): شاشة التحميل هي أول حاجة تظهر،
+   وصفحة الدخول مخفية لحد ما نعرف إن مفيش جلسة محفوظة — مفيش وميض دخول. */
+[hidden]{display:none!important}
+#splashView{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#F3EFFF;background:radial-gradient(120% 90% at 85% 0%,#3B1470 0%,transparent 55%),radial-gradient(110% 80% at 10% 15%,#063B3A 0%,transparent 55%),linear-gradient(165deg,#04161F 0%,#071A2E 45%,#1B0B3D 100%);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+.splash-rings{position:relative;width:170px;height:120px;margin-bottom:6px}
+.splash-rings i{position:absolute;top:0;width:118px;height:118px;border-radius:50%}
+.splash-rings .r1{inset-inline-start:0;background:radial-gradient(circle at 35% 30%,#5EEAD4CC,#0E7490 55%,#08334400 78%);box-shadow:inset 0 0 0 3px #2DD4BF88,0 0 42px #14B8A666}
+.splash-rings .r2{inset-inline-end:0;background:radial-gradient(circle at 65% 30%,#C4B5FDCC,#6D28D9 55%,#2E106500 78%);box-shadow:inset 0 0 0 3px #F5C97B99,0 0 42px #7C3AED66}
+.splash-rings .star{position:absolute;top:-4px;inset-inline-end:16px;color:#FCD34D;font-size:22px;text-shadow:0 0 14px #F59E0B}
+#splashView h1{margin:0;font-size:64px;line-height:1.15;background:linear-gradient(90deg,#FFF7E6,#F5C97B);-webkit-background-clip:text;background-clip:text;color:transparent}
+.splash-tag{margin:0;color:#CFC4F5;font-size:16px}
+.splash-bar{width:min(300px,80vw);height:12px;margin-top:26px;border-radius:99px;border:1px solid #FFFFFF2E;background:#FFFFFF14;overflow:hidden}
+.splash-bar i{display:block;height:100%;width:45%;border-radius:99px;background:linear-gradient(90deg,#2DD4BF,#8B5CF6,#F5C97B);animation:splashSlide 1.15s ease-in-out infinite alternate}
+@keyframes splashSlide{from{transform:translateX(120%)}to{transform:translateX(-240%)}}
+.splash-wait{margin:0;color:#A5B4FC;font-size:14.5px}
+.splash-pill{margin-top:10px;padding:9px 18px;border-radius:99px;border:1px solid #FFFFFF2E;background:#FFFFFF10;color:#EDE9FE;font-size:14px}
+.splash-pill b{color:#FCD34D;font-weight:700}
+@media(prefers-reduced-motion:reduce){.splash-bar i{animation:none;width:100%}}
+</style></head><body>
+<main id="splashView" role="status" aria-label="سندك بيفتح"><div class="splash-rings" aria-hidden="true"><i class="r1"></i><i class="r2"></i><span class="star">✦</span></div><h1>سندك</h1><p class="splash-tag">كل مساعدينك وشغلك في مكان واحد</p><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-wait">جارٍ تجهيز تجربتك…</p><p class="splash-pill">دخول مباشر إلى الرئيسية <b>|</b> بدون تسجيل دخول</p></main>
+<main id="authView" class="auth card" hidden><div class="brand"><img class="brand-ico" src="icon.svg" alt=""><div><h1>سندك</h1><p class="brand-sub">غرفة المساعدين</p></div></div><p id="sessionState" class="hint" role="status">بنفتح جلستك المحفوظة…</p><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
 <form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
 <form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
 
@@ -89,4 +109,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">👤</span><span>حسابي</span></button>
 </nav>
 </main>
-<script src="config.js?v=9"></script><script type="module" src="app.js?v=33"></script></body></html>
+<script src="config.js?v=9"></script><script type="module" src="app.js?v=34"></script></body></html>

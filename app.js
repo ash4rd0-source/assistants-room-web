@@ -30,7 +30,7 @@ async function keepSessionAlive() {
   try { await supabase.auth.startAutoRefresh(); } catch (_) {}
   try {
     const s = await freshSession();
-    if (s && !state.user) showApp(s).catch(() => {});
+    if (s && !state.user) showApp(s).catch(e => { state.starting = false; if ($("appView").hidden) showAuth(e.message); });
     const el = document.getElementById("sessionState");
     if (el && s) el.textContent = "جلستك محفوظة، هتدخل على طول ✓";
   } catch (_) {}
@@ -95,6 +95,13 @@ const textBody = (body = "") => parseAttachments(body.replace(/^【غرفة [^�
 const rooms = () => ["general", ...state.assistants.map(a => a.name).filter(Boolean)];
 
 function setStatus(text) { $("authStatus").textContent = text; }
+// الدخلة: شاشة تحميل سندك أولًا، وصفحة الدخول ما تظهرش إلا لو مفيش جلسة
+// محفوظة (أو الدخول فشل) — كده مفيش وميض صفحة دخول عند الفتح.
+function showAuth(message) {
+  const splash = $("splashView"); if (splash) splash.hidden = true;
+  $("authView").hidden = false;
+  if (message) setStatus(message);
+}
 function beep() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -571,6 +578,7 @@ async function showApp(session) {
   state.starting = true;
   state.user = session.user;
   await loadData();
+  const splash = $("splashView"); if (splash) splash.hidden = true;
   $("authView").hidden = true; $("appView").hidden = false; $("messageText").disabled = false; $("sendBtn").disabled = false;
   subscribe();
   syncPushSubscription().catch(() => {}); // re-save endpoint if rotated; no prompt
@@ -584,7 +592,7 @@ async function claimInviteIfPresent() {
   const { data, error } = await supabase.functions.invoke(cfg.adminFunction, {
     body: { action: "claim_invite", token, redirectTo: location.origin + location.pathname }
   });
-  if (error || !data?.action_link) { setStatus("رابط الدعوة غير صالح أو منتهي أو مستخدم."); return true; }
+  if (error || !data?.action_link) { showAuth("رابط الدعوة غير صالح أو منتهي أو مستخدم."); return true; }
   location.replace(data.action_link);
   return true;
 }
@@ -893,10 +901,15 @@ if (!(await claimInviteIfPresent())) {
   try { session = await freshSession(); } catch (_) {}
   if (!session) { try { session = await freshSession(); } catch (_) {} }
   const ss = document.getElementById("sessionState");
-  if (session) { if (ss) ss.textContent = "جلستك محفوظة، بندخّلك…"; showApp(session).catch(e => { state.starting = false; setStatus(e.message); }); }
-  else if (ss) ss.textContent = "سجّل دخولك مرة واحدة، وبعدها جلستك هتفضل محفوظة وتتجدد لوحدها.";
+  if (session) { if (ss) ss.textContent = "جلستك محفوظة، بندخّلك…"; showApp(session).catch(e => { state.starting = false; showAuth(e.message); }); }
+  else if (location.hash.includes("access_token")) {
+    // راجع من رابط دخول: الجلسة لسه بتتعالج من الرابط، خليك على شاشة
+    // التحميل لحد ما onAuthStateChange يدخّلك، ولو اتأخرت افتح الدخول.
+    setTimeout(() => { if ($("appView").hidden && !state.me) showAuth(); }, 6000);
+  }
+  else { if (ss) ss.textContent = "سجّل دخولك مرة واحدة، وبعدها جلستك هتفضل محفوظة وتتجدد لوحدها."; showAuth(); }
   supabase.auth.onAuthStateChange((event, session2) => {
-    if (session2) { state.user = session2.user; if (!state.me) showApp(session2).catch(e => { state.starting = false; setStatus(e.message); }); }
+    if (session2) { state.user = session2.user; if (!state.me) showApp(session2).catch(e => { state.starting = false; if ($("appView").hidden) showAuth(e.message); }); }
     // سقوط جلسة مش مقصود: نحاول التجديد الأول، ومفيش إعادة تحميل في حلقة.
     if (!session2 && event === "SIGNED_OUT" && state.user) {
       if (intentionalSignOut) location.reload();
