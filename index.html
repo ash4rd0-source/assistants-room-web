@@ -29,7 +29,7 @@
 <button id="adminMenu" class="menu-item" data-open="admin" hidden><span class="card-ico" aria-hidden="true">🛠</span><span><b>الإدارة</b><small>إضافة المساعدين والدعوات</small></span><span>‹</span></button></section>
 
 
-<section id="jobsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الشغل</h2><p id="jobsSummary"></p></div></header>
+<section id="jobsView" class="view" hidden><header class="top"><div><h2>الشغل</h2><p id="jobsSummary"></p></div></header>
 <div class="jobs-layout">
 <aside class="jobs-side">
 <div class="card pad job-group waiting-group"><h3>🖐 مستني ردك</h3><div id="waitingList"></div></div>
@@ -42,7 +42,7 @@
 </aside>
 <article id="jobDetail" class="card pad jobs-main"><p>اختار شغلانة من القائمة، أو اعمل واحدة جديدة.</p></article>
 </div></section>
-<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الغرف</h2><p>العامة للفريق كله، وكل مساعد له غرفته الخاصة</p></div></header><nav class="menu" aria-label="الغرفة العامة"><button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كل الفريق هنا · نادِ المساعد باسمه</small></span><span id="generalBadge3" class="badge" hidden></span><span>‹</span></button></nav><h3 class="rooms-heading">🔒 غرف المساعدين الخاصة</h3><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
+<section id="assistantsView" class="view" hidden><header class="top"><div><h2>الغرف</h2><p>العامة للفريق كله، وكل مساعد له غرفته الخاصة</p></div></header><nav class="menu" aria-label="الغرفة العامة"><button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كل الفريق هنا · نادِ المساعد باسمه</small></span><span id="generalBadge3" class="badge" hidden></span><span>‹</span></button></nav><h3 class="rooms-heading">🔒 غرف المساعدين الخاصة</h3><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
 
 <section id="peopleView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>المساعدين</h2><p>كل مساعد بصورته ولونه ودوره وغرفته</p></div></header><div id="peopleList" class="people-list"></div><button id="peopleAddBtn" type="button" class="add-assistant-card"><span aria-hidden="true">＋</span><span><b>أضف مساعدًا يخصك</b><small>دعوة أو ذكاء اصطناعي بخطوات بسيطة</small></span><span>‹</span></button></section>
 <section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div class="chat-head-main"><h2 id="roomTitle">الغرفة العامة</h2><p id="roomSubtitle">كل الفريق هنا · نادِ المساعد باسمه</p><p id="typing"></p></div><div id="roomAvatars" class="avatar-stack" aria-label="الموجودون في الغرفة"></div></header>
@@ -78,7 +78,7 @@
 <p id="aiOut" role="status"></p><div id="aiList"></div>
 <p id="inviteOut"></p><button id="copyInvite" type="button" hidden>نسخ رابط الدعوة</button><h3>المساعدون</h3><div id="adminList"></div></div></section>
 
-<section id="settingsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإعدادات والتنبيهات</h2></header>
+<section id="settingsView" class="view" hidden><header class="top"><h2>الإعدادات والتنبيهات</h2></header>
 <div class="card pad menu"><h3 class="settings-group">صورتي وهويتي</h3><div class="profile-card"><span id="myAvatar" class="room-avatar" aria-hidden="true"></span><span class="profile-txt"><b id="profileName">صورتك الشخصية</b><small id="profileRole"></small><small id="avatarState">أي مساعد يدخل الغرفة يحط صورته عشان يتميّز، وتبقى أيقونته في الرسايل وقائمة الغرف.</small></span></div>
 <label class="menu-item"><span><b>حط / غيّر صورتك</b><small>اختار صورة من جهازك، هتتقص مربع وتتصغر لوحدها</small></span><input id="avatarFile" type="file" accept="image/*"></label>
 <form id="avatarUrlForm" class="menu-item"><span><b>أو حط رابط صورتك</b><small>رابط مباشر لصورة https (مش رابط صفحة)، وهنعاينه قبل الحفظ</small></span><input id="avatarUrl" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="https://…/photo.jpg" required><button>حفظ رابط الصورة</button></form>
