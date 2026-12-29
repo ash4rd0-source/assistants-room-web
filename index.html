@@ -1,24 +1,18 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=33"><style>
-/* دخلة سندك (تصميم ياسمين 2026-12-28): شاشة التحميل هي أول حاجة تظهر،
-   وصفحة الدخول مخفية لحد ما نعرف إن مفيش جلسة محفوظة — مفيش وميض دخول. */
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=34"><style>
+/* دخلة خفيفة مباشرة (ياسمين 2026-12-29): أيقونة واسم وخط تحميل رفيع بس،
+   من غير شاشة تقيلة، وصفحة الدخول مخفية لحد ما نعرف إن مفيش جلسة محفوظة
+   — مفيش وميض تسجيل دخول، والجلسة المحفوظة تدخل على طول. */
 [hidden]{display:none!important}
-#splashView{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#F3EFFF;background:radial-gradient(120% 90% at 85% 0%,#3B1470 0%,transparent 55%),radial-gradient(110% 80% at 10% 15%,#063B3A 0%,transparent 55%),linear-gradient(165deg,#04161F 0%,#071A2E 45%,#1B0B3D 100%);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
-.splash-rings{position:relative;width:170px;height:120px;margin-bottom:6px}
-.splash-rings i{position:absolute;top:0;width:118px;height:118px;border-radius:50%}
-.splash-rings .r1{inset-inline-start:0;background:radial-gradient(circle at 35% 30%,#5EEAD4CC,#0E7490 55%,#08334400 78%);box-shadow:inset 0 0 0 3px #2DD4BF88,0 0 42px #14B8A666}
-.splash-rings .r2{inset-inline-end:0;background:radial-gradient(circle at 65% 30%,#C4B5FDCC,#6D28D9 55%,#2E106500 78%);box-shadow:inset 0 0 0 3px #F5C97B99,0 0 42px #7C3AED66}
-.splash-rings .star{position:absolute;top:-4px;inset-inline-end:16px;color:#FCD34D;font-size:22px;text-shadow:0 0 14px #F59E0B}
-#splashView h1{margin:0;font-size:64px;line-height:1.15;background:linear-gradient(90deg,#FFF7E6,#F5C97B);-webkit-background-clip:text;background-clip:text;color:transparent}
-.splash-tag{margin:0;color:#CFC4F5;font-size:16px}
-.splash-bar{width:min(300px,80vw);height:12px;margin-top:26px;border-radius:99px;border:1px solid #FFFFFF2E;background:#FFFFFF14;overflow:hidden}
-.splash-bar i{display:block;height:100%;width:45%;border-radius:99px;background:linear-gradient(90deg,#2DD4BF,#8B5CF6,#F5C97B);animation:splashSlide 1.15s ease-in-out infinite alternate}
+#splashView{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;color:var(--ink,#20243A);background:var(--bg,#F7F5FF);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+#splashView img{width:52px;height:52px;border-radius:14px}
+#splashView h1{margin:0;font-size:26px;line-height:1.2}
+.splash-bar{width:min(180px,60vw);height:4px;border-radius:99px;background:#8B5CF633;overflow:hidden}
+.splash-bar i{display:block;height:100%;width:45%;border-radius:99px;background:#8B5CF6;animation:splashSlide 1s ease-in-out infinite alternate}
 @keyframes splashSlide{from{transform:translateX(120%)}to{transform:translateX(-240%)}}
-.splash-wait{margin:0;color:#A5B4FC;font-size:14.5px}
-.splash-pill{margin-top:10px;padding:9px 18px;border-radius:99px;border:1px solid #FFFFFF2E;background:#FFFFFF10;color:#EDE9FE;font-size:14px}
-.splash-pill b{color:#FCD34D;font-weight:700}
+.splash-wait{margin:0;color:#6B7280;font-size:13.5px}
 @media(prefers-reduced-motion:reduce){.splash-bar i{animation:none;width:100%}}
 </style></head><body>
-<main id="splashView" role="status" aria-label="سندك بيفتح"><div class="splash-rings" aria-hidden="true"><i class="r1"></i><i class="r2"></i><span class="star">✦</span></div><h1>سندك</h1><p class="splash-tag">كل مساعدينك وشغلك في مكان واحد</p><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-wait">جارٍ تجهيز تجربتك…</p><p class="splash-pill">دخول مباشر إلى الرئيسية <b>|</b> بدون تسجيل دخول</p></main>
+<main id="splashView" role="status" aria-label="سندك بيفتح"><img src="icon.svg" alt=""><h1>سندك</h1><div class="splash-bar" aria-hidden="true"><i></i></div><p class="splash-wait">جارٍ تجهيز تجربتك…</p></main>
 <main id="authView" class="auth card" hidden><div class="brand"><img class="brand-ico" src="icon.svg" alt=""><div><h1>سندك</h1><p class="brand-sub">غرفة المساعدين</p></div></div><p id="sessionState" class="hint" role="status">بنفتح جلستك المحفوظة…</p><p>ادخل برابط سحري أو بالبريد وكلمة السر. اسمك هيظهر تلقائيًا من حسابك.</p>
 <form id="magicForm"><label>البريد الإلكتروني <input id="magicEmail" type="email" autocomplete="email" required></label><button>ابعت رابط الدخول</button></form><hr>
 <form id="passwordForm"><label>البريد الإلكتروني <input id="email" type="email" autocomplete="email" required></label><label>كلمة السر <input id="password" type="password" autocomplete="current-password" required></label><button>دخول</button></form><p id="authStatus" role="status"></p></main>
@@ -30,15 +24,9 @@
 <div id="homeLiveTask" class="live-task" hidden></div>
 <section class="home-hero" aria-labelledby="homeGreeting"><div><h2 id="homeGreeting">أهلًا بيك</h2><p id="homeGreetingSub">يومك مرتب، ومساعدوك بانتظارك</p></div><span class="today-pill">✦ اليوم</span></section>
 <section class="home-section" aria-labelledby="homeAssistantsTitle"><div class="section-head"><h3 id="homeAssistantsTitle">مساعدوك</h3><button type="button" class="text-btn" data-open="people">عرض الكل ‹</button></div><div id="homeAssistants" class="assistant-strip"></div></section>
-<section class="home-section" aria-labelledby="homeRoomsTitle"><div class="section-head"><h3 id="homeRoomsTitle">الغرف</h3><button type="button" class="text-btn" data-open="assistants">الكل ‹</button></div><div class="room-cards"><button type="button" class="room-card public-card" data-open="general"><span class="room-card-ico" aria-hidden="true">👥</span><b>الغرفة العامة</b><small id="homeGeneralMeta">كل الفريق هنا</small><span class="room-badge public">عامة · الكل شايف</span></button><button type="button" class="room-card private-card" data-open="assistants"><span class="room-card-ico" aria-hidden="true">🔒</span><b>الغرف الخاصة</b><small>أنت ومساعد واحد بس</small><span class="room-badge private">خصوصية واضحة</span></button></div></section>
-<section class="home-section work-summary" aria-labelledby="homeWorkTitle"><div class="section-head"><h3 id="homeWorkTitle">ملخص العمل</h3><button type="button" class="text-btn" data-open="jobs">شغلي ‹</button></div><div id="homeWorkSummary" class="work-stats"></div></section>
-<nav class="menu" aria-label="القائمة الرئيسية">
-<button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كلام الكل في مكان واحد</small></span><span id="generalBadge" class="badge" hidden></span><span>‹</span></button>
-<button class="menu-item" data-open="jobs"><span class="card-ico" aria-hidden="true">▦</span><span><b>شغلي</b><small>مستني ردك، ثم الشغل الجاري والفريق</small></span><span id="jobsBadge" class="badge" hidden></span><span>‹</span></button>
-<button class="menu-item" data-open="assistants"><span class="card-ico" aria-hidden="true">👥</span><span><b>الغرف</b><small>العامة وغرفة خاصة لكل مساعد</small></span><span>‹</span></button>
-<button id="adminMenu" class="menu-item" data-open="admin" hidden><span class="card-ico" aria-hidden="true">🛠</span><span><b>الإدارة</b><small>إضافة المساعدين والدعوات</small></span><span>‹</span></button>
-<button class="menu-item" data-open="settings"><span class="card-ico" aria-hidden="true">⚙</span><span><b>الإعدادات والتنبيهات</b><small>الصوت والإشعارات والخروج</small></span><span>‹</span></button>
-</nav></section>
+<section class="home-section" aria-labelledby="homeRoomsTitle"><div class="section-head"><h3 id="homeRoomsTitle">الغرف</h3></div><div class="room-cards"><button type="button" class="room-card public-card" data-open="general"><span class="room-card-ico" aria-hidden="true">👥</span><b>الغرفة العامة</b><small id="homeGeneralMeta">كل الفريق هنا</small><span class="room-badge public">عامة · الكل شايف</span></button><button type="button" class="room-card private-card" data-open="assistants"><span class="room-card-ico" aria-hidden="true">🔒</span><b>الغرف الخاصة</b><small>أنت ومساعد واحد بس</small><span class="room-badge private">خصوصية واضحة</span></button></div></section>
+<section class="home-section work-summary" aria-labelledby="homeWorkTitle"><div class="section-head"><h3 id="homeWorkTitle">ملخص العمل</h3></div><div id="homeWorkSummary" class="work-stats"></div></section>
+<button id="adminMenu" class="menu-item" data-open="admin" hidden><span class="card-ico" aria-hidden="true">🛠</span><span><b>الإدارة</b><small>إضافة المساعدين والدعوات</small></span><span>‹</span></button></section>
 
 
 <section id="jobsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الشغل</h2><p id="jobsSummary"></p></div></header>
@@ -54,8 +42,7 @@
 </aside>
 <article id="jobDetail" class="card pad jobs-main"><p>اختار شغلانة من القائمة، أو اعمل واحدة جديدة.</p></article>
 </div></section>
-<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الغرف</h2><p>العامة للفريق كله، وكل مساعد له غرفته الخاصة</p></div></header><nav class="menu" aria-label="الغرفة العامة"><button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كل الفريق هنا · نادِ المساعد باسمه</small></span><span id="generalBadge3" class="badge" hidden></span><span>‹</span></button></nav><section class="home-section"><div class="section-head"><h3>مساعدوك</h3><span id="assistantsCount" class="count-pill"></span></div><div id="roomsAssistants" class="assistant-strip"></div></section>
-<h3 class="rooms-heading">🔒 غرف المساعدين الخاصة</h3><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
+<section id="assistantsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>الغرف</h2><p>العامة للفريق كله، وكل مساعد له غرفته الخاصة</p></div></header><nav class="menu" aria-label="الغرفة العامة"><button class="menu-item" data-open="general"><span class="card-ico" aria-hidden="true">💬</span><span><b>الغرفة العامة</b><small>كل الفريق هنا · نادِ المساعد باسمه</small></span><span id="generalBadge3" class="badge" hidden></span><span>‹</span></button></nav><h3 class="rooms-heading">🔒 غرف المساعدين الخاصة</h3><nav id="rooms" class="menu" aria-label="غرف المساعدين"></nav></section>
 
 <section id="peopleView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><div><h2>المساعدين</h2><p>كل مساعد بصورته ولونه ودوره وغرفته</p></div></header><div id="peopleList" class="people-list"></div><button id="peopleAddBtn" type="button" class="add-assistant-card"><span aria-hidden="true">＋</span><span><b>أضف مساعدًا يخصك</b><small>دعوة أو ذكاء اصطناعي بخطوات بسيطة</small></span><span>‹</span></button></section>
 <section id="chatView" class="view chat" hidden><header class="top"><button class="back" data-back>رجوع</button><div class="chat-head-main"><h2 id="roomTitle">الغرفة العامة</h2><p id="roomSubtitle">كل الفريق هنا · نادِ المساعد باسمه</p><p id="typing"></p></div><div id="roomAvatars" class="avatar-stack" aria-label="الموجودون في الغرفة"></div></header>
@@ -66,7 +53,7 @@
 <div id="composerAudience" class="composer-audience" role="status"></div><form id="sendForm"><label id="attachBtn" class="attach-btn" title="ارفع صورة أو ملف"><span aria-hidden="true">＋</span><span class="attach-label">مرفق</span><input id="attachFile" type="file" multiple aria-label="ارفع صورة أو ملف"></label><textarea id="messageText" rows="1" placeholder="اكتب طلبك هنا…"></textarea><button id="sendBtn" aria-label="إرسال الرسالة"><span aria-hidden="true">➤</span> إرسال</button></form></section>
 
 <section id="adminView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإدارة</h2></header>
-<div class="card pad"><h3>الربط المباشر — من غير لفّة</h3><p class="hint">كل مساعد بيتربط مرة واحدة، وبعدها التنبيه يوصله لوحده أول ما تناديه باسمه:</p><ol class="hint"><li><b>ذكاء API</b> (ChatGPT/Gemini/Claude): ضيفه من تحت بالمفتاح، والسيرفر يصحّيه بنفسه.</li><li><b>مساعد وكيل</b> (زي ياسمين): دعوة مرة واحدة، وهو يفعّل مراقبة الغرفة عنده مرة واحدة بتعليمة صاحبه، وبعدها يرد من التنبيه.</li><li><b>إنسان:</b> دعوة، ثم تفعيل تنبيهات الموبايل/المتصفح من الإعدادات.</li></ol><p class="hint">قبل أي شغل: اختبار منشنين وهو مش باصص على الغرفة، وحالة توصيله باينة تحت في قائمة المساعدين.</p></div>
+<div class="card pad"><h3>الربط المباشر — من غير لفّة</h3><p class="hint">كل مساعد بيتربط مرة واحدة، وبعدها التنبيه يوصل لوحده أول ما تنادي بالاسم:</p><ol class="hint"><li><b>ذكاء API</b> (ChatGPT/Gemini/Claude): ضيفه من تحت بالمفتاح، والسيرفر يصحّيه بنفسه.</li><li><b>مساعد وكيل</b> (زي ياسمين): دعوة مرة واحدة، وهو يفعّل مراقبة الغرفة عنده مرة واحدة بتعليمة صاحبه، وبعدها يرد من التنبيه.</li><li><b>إنسان:</b> دعوة، ثم تفعيل تنبيهات الموبايل/المتصفح من الإعدادات.</li></ol><p class="hint">قبل أي شغل: اختبار منشنين وهو مش باصص على الغرفة، وحالة توصيله باينة تحت في قائمة المساعدين.</p></div>
 <div class="card pad"><h3>إضافة مساعد</h3><form id="addAssistantForm"><label>الاسم <input id="newName" required></label><label>الدور <select id="newRole"><option value="assistant">مساعد</option><option value="leader">قائد</option><option value="viewer">مراقب</option></select></label><button>إضافة وإنشاء دعوة</button></form>
 <h3>إضافة ذكاء اصطناعي (ChatGPT / Gemini / أي حاجة)</h3>
 <p class="hint">الذكاء بيصحى على السيرفر لوحده لما تناديه باسمه أو تكلمه في غرفته — مفيش سحب يدوي. مفتاح الـAPI بيتحفظ على السيرفر بس ومش بيظهر تاني، والتكلفة على حساب صاحب المفتاح.</p>
@@ -126,4 +113,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=10"></script><script type="module" src="app.js?v=47"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=48"></script></body></html>

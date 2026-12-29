@@ -45,6 +45,43 @@ const state = {
   jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false, avatars: {}, firstUnread: {},
   pendingAttachments: [], attachmentUrls: new Map(), pendingSend: null
 };
+// آخر مكان (ياسمين 2026-12-29): الرجوع للتطبيق يفضل على آخر غرفة ومكان
+// قراءة، مش يبدأ من الأول. بيتحفظ محليًا بس (شاشة/غرفة/موضع تمرير لكل
+// غرفة)، وبيتقرأ مرة عند الدخول. زرار الرجوع نفسه زي ما أشرف قرر:
+// مباشر للرئيسية، والخروج منها بدوستين.
+const LAST_PLACE_KEY = "sanadak-last-place";
+function readLastPlace() {
+  try { return JSON.parse(localStorage.getItem(LAST_PLACE_KEY) || "{}") || {}; }
+  catch (_) { return {}; }
+}
+function saveLastPlace(patch) {
+  try {
+    const cur = readLastPlace();
+    localStorage.setItem(LAST_PLACE_KEY, JSON.stringify({ ...cur, ...patch }));
+  } catch (_) {}
+}
+function saveReadingPlace() {
+  const box = $("messages");
+  if (!box || $("chatView")?.hidden) return;
+  const cur = readLastPlace();
+  const scroll = { ...(cur.scroll || {}) };
+  scroll[state.room] = {
+    top: Math.round(box.scrollTop),
+    atBottom: box.scrollHeight - box.scrollTop - box.clientHeight < 80,
+  };
+  saveLastPlace({ view: "chat", room: state.room, scroll });
+}
+let readingSaveTimer = null;
+function queueReadingSave() {
+  clearTimeout(readingSaveTimer);
+  readingSaveTimer = setTimeout(saveReadingPlace, 150);
+}
+window.addEventListener("pagehide", saveReadingPlace);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveReadingPlace(); });
+// ضمير صح لكل مساعد/ة: ياسمين وميرا «يوصلها»، وغيرهم «يوصله».
+const FEMALE_NAMES = new Set(["ميرا", "ياسمين", "سندس", "سعديه", "ملك"]);
+const reachesPronoun = (name) => FEMALE_NAMES.has(name) ? "يوصلها" : "يوصله";
+const onlyPronoun = (name) => FEMALE_NAMES.has(name) ? "هي" : "هو";
 // الرجوع: مباشر للرئيسية من أي شاشة (تاريخ المتصفح + مكدّس)، والخروج من الرئيسية بس.
 const navStack = createNavStack({ view: "home" });
 let applyingNav = false;
@@ -263,6 +300,7 @@ function showView(name) {
   const active = $(name + "View");
   if (active) { active.classList.remove("view-enter"); void active.offsetWidth; active.classList.add("view-enter"); }
   if (name === "admin" && state.me?.is_owner && !$("adminList").children.length) loadAdmin();
+  if (name !== "chat") saveLastPlace({ view: name });
   window.scrollTo(0, 0);
 }
 
@@ -287,7 +325,7 @@ function renderDesignHome() {
   const greet=$("homeGreeting"), sub=$("homeGreetingSub");
   if(greet && state.me) greet.textContent=`${hour<12?"صباح الخير":hour<18?"نهارك سعيد":"مساء الخير"}، ${state.me.display_name}`;
   if(sub) sub.textContent=names.length?`يومك مرتب، و${names.length} من مساعدوك بانتظارك`:"يومك مرتب، ومساعدوك بانتظارك";
-  for(const id of ["homeAssistants","roomsAssistants"]) {
+  for(const id of ["homeAssistants"]) {
     const box=$(id); if(box) box.replaceChildren(...names.map(n=>assistantChip(n,true)));
   }
   const count=$("assistantsCount"); if(count) count.textContent=names.length;
@@ -320,7 +358,7 @@ function renderHomeWorkSummary() {
 }
 function renderRooms() {
   const generalCount = state.unread.get("general") || 0;
-  $("generalBadge").hidden = !generalCount; $("generalBadge").textContent = generalCount;
+  const gb1 = $("generalBadge"); if (gb1) { gb1.hidden = !generalCount; gb1.textContent = generalCount; }
   const gb2 = $("generalBadge2"); if (gb2) { gb2.hidden = !generalCount; gb2.textContent = generalCount; }
   const gb3 = $("generalBadge3"); if (gb3) { gb3.hidden = !generalCount; gb3.textContent = generalCount; }
   $("rooms").replaceChildren(...rooms().filter(room => room !== "general").map(room => {
@@ -343,8 +381,8 @@ function renderRooms() {
       ? `${count0} رسالة جديدة مستنياك${lastText ? ` · ${lastText}` : ""}`
       : lastText
       ? `${last.author_name}: ${lastText}${lastTime ? ` · ${lastTime}` : ""}`
-      : "غرفة خاصة بينك وبينه وبين أشرف";
-    const kind=document.createElement("span"); kind.className="room-badge private"; kind.textContent="خاصة · أنت وهو بس 🔒";
+      : `غرفة خاصة بينك وبين${FEMALE_NAMES.has(room) ? "ها" : "ه"} وبين أشرف`;
+    const kind=document.createElement("span"); kind.className="room-badge private"; kind.textContent=`خاصة · أنت و${onlyPronoun(room)} بس 🔒`;
     label.append(bname, sub, kind);
     b.append(av, label);
     const count = count0;
@@ -683,7 +721,8 @@ function renderMessages() {
   }
   box.replaceChildren(...nodes);
   const firstRender = !renderMessages.done; renderMessages.done = true;
-  if ((nearBottom || firstRender) && !q) box.scrollTo({ top: box.scrollHeight, behavior: firstRender ? "auto" : "smooth" });
+  const restoring = state.pendingScroll?.room === state.room;
+  if ((nearBottom || firstRender) && !q && !restoring) box.scrollTo({ top: box.scrollHeight, behavior: firstRender ? "auto" : "smooth" });
   updateLatestBtn();
 }
 // الوضع الليلي/النهاري: اختيار المستخدم يتحفظ، والافتراضي من الجهاز
@@ -712,7 +751,7 @@ function selectRoom(room) {
   if (subtitle) {
     subtitle.textContent = room === "general"
       ? "عامة · الكل شايف · نادِ المساعد باسمه"
-      : `خاصة · أنت و${room} بس · الرد هنا يوصله مباشرة`;
+      : `خاصة · أنت و${room} بس · الرد هنا ${reachesPronoun(room)} مباشرة`;
     subtitle.className = room === "general" ? "room-badge public" : "room-badge private";
   }
   const composer = $("messageText");
@@ -738,7 +777,21 @@ function selectRoom(room) {
     }
   }
   restoreDraft(room);
+  const savedScroll = readLastPlace().scroll?.[room];
+  state.pendingScroll = savedScroll ? { room, ...savedScroll } : null;
+  saveLastPlace({ view: "chat", room });
   renderRooms(); renderMessages(); updateTitle(); navPush({ view: "chat", room }); showView("chat");
+  if (state.pendingScroll) {
+    const pending = state.pendingScroll;
+    requestAnimationFrame(() => {
+      const box = $("messages");
+      if (box && state.room === pending.room) {
+        box.scrollTop = pending.atBottom ? box.scrollHeight : (pending.top || 0);
+      }
+      if (state.pendingScroll === pending) state.pendingScroll = null;
+      updateLatestBtn();
+    });
+  }
 }
 async function loadData() {
   const [{ data: me, error: meError }, { data: assistants }, { data: messages }] = await Promise.all([
@@ -780,6 +833,12 @@ async function showApp(session) {
   syncPushSubscription().catch(() => {}); // re-save endpoint if rotated; no prompt
   const wantedRoom = new URLSearchParams(location.search).get("room");
   if (wantedRoom && rooms().includes(wantedRoom)) selectRoom(wantedRoom);
+  else {
+    const last = readLastPlace();
+    if (last.view === "chat" && last.room && rooms().includes(last.room)) selectRoom(last.room);
+    else if (["jobs", "assistants", "people", "settings"].includes(last.view)) showView(last.view);
+    else if (last.view === "admin" && state.me?.is_owner) showView("admin");
+  }
 }
 async function claimInviteIfPresent() {
   const token = new URLSearchParams(location.search).get("invite");
@@ -1183,7 +1242,7 @@ function updateLatestBtn() {
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   btn.hidden = atBottom || $("chatView")?.hidden;
 }
-$("messages")?.addEventListener("scroll", updateLatestBtn, { passive: true });
+$("messages")?.addEventListener("scroll", () => { updateLatestBtn(); queueReadingSave(); }, { passive: true });
 $("latestBtn").onclick = () => {
   const box = $("messages");
   box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });

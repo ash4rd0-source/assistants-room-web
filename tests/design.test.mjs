@@ -21,8 +21,8 @@ for (const token of ["renderDesignHome", "assistantChip", "roleLabel", "حوّل
 for (const token of [".home-hero", ".assistant-strip", ".room-cards", ".work-stats", ".person-card", ".avatar-stack", ".role-chip", ".composer-audience", "#chatView.private-room", "min-height:60px"]) {
   assert(css.includes(token), `missing style ${token}`);
 }
-assert(index.includes("styles.css?v=33"));
-assert(index.includes("app.js?v=47"));
+assert(index.includes("styles.css?v=34"));
+assert(index.includes("app.js?v=48"));
 
 // Yasmin review 2026-12-29: her violet bubble must stay light/comfortable
 // (identity kept, contrast kept), in light and dark themes.
@@ -95,3 +95,19 @@ assert(app.includes('pushCall("wake_register", { token_hash: hash })'), "wake_re
 assert(app.includes("/^[0-9a-f]{64}$/"), "wake hash format validation missing");
 assert(app.includes("اتسجلت البصمة ✓"), "wake register success message missing");
 assert(app.includes("ما اتسجلتش البصمة:"), "wake register error message missing");
+
+// Yasmin 2026-12-29 (entry + lighter UI): light direct entry, no heavy
+// splash, no duplicated home menu / rooms strip, square face photo
+// everywhere, last room + reading place restored, «يوصلها» for Yasmin.
+assert(!index.includes("splash-rings") && !index.includes("splash-pill"), "heavy splash must be gone");
+assert(index.includes('id="splashView"') && index.includes("دخلة خفيفة مباشرة"), "light splash missing");
+assert(!index.includes('aria-label="القائمة الرئيسية"'), "home menu duplicating bottom nav must be gone");
+assert(index.includes('id="adminMenu"'), "owner admin entry must stay");
+assert(!index.includes('id="roomsAssistants"'), "rooms assistant circles duplicating room rows must be gone");
+assert(css.includes(".avatar,.room-avatar,.stack-avatar{border-radius:30%;aspect-ratio:1}"), "square avatar missing");
+assert(css.includes("object-position:center 20%"), "face-centred square crop missing");
+assert(css.includes(".top{min-height:44px"), "thin top bar missing");
+assert(css.includes(".room-card{min-height:108px"), "smaller room cards missing");
+assert(app.includes("sanadak-last-place") && app.includes("saveReadingPlace") && app.includes("pendingScroll"), "last room/reading restore missing");
+assert(app.includes('reachesPronoun') && app.includes('"يوصلها"'), "يوصلها pronoun fix missing");
+assert(!app.includes("الرد هنا يوصله مباشرة"), "masculine pronoun for Yasmin must be gone");
