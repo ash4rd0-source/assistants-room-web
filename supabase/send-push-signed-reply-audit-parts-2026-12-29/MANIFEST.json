@@ -1,0 +1,40 @@
+{
+  "source": "supabase/send-push-single-file.ts",
+  "source_sha256": "7cee996a61ce2590b9a04fd13a22acc340c4afb33521e5709fa9d84f04773886",
+  "sql": "supabase/signed-reply-2026-12-29.sql",
+  "sql_sha256": "757d9f78a5e97381929eddd91a07036792d88b2d694a889dddc54e8eaf4889ea",
+  "change": "signed_reply_commit RPC audit stores full code/message/details/hint JSON in signed_reply_audit.error_code",
+  "one_line_bytes": 51358,
+  "one_line_sha256": "8a0c48a93ba772a2a6439b0e140d1344d9c52eeb1378a9c8f516b458af73c07c",
+  "parts": [
+    "one-line-part-01-of-05.txt",
+    "one-line-part-02-of-05.txt",
+    "one-line-part-03-of-05.txt",
+    "one-line-part-04-of-05.txt",
+    "one-line-part-05-of-05.txt"
+  ],
+  "part_sizes": [
+    10920,
+    10920,
+    10920,
+    10920,
+    7678
+  ],
+  "part_sha256": [
+    "93e62950fa3d73d0fb0c714d25dd098e30de8e2a54396d108a24b22e76c5f0e2",
+    "5e512ebb9ae131aba49bef42577ad39f69d65fdb0d720cf9585cc71a895918be",
+    "abdfe057e9b41d9bdfe27cf82bf9db12abb7c37e92f0792387e3dd50b12c397a",
+    "66bf447b62d37daa6869fa267bcce5c61ac7d318b618a253d81fd166e604fadd",
+    "74d6e317dbec975db6713542a4d161383cc04ffaab4abf54474b6b4d29cb427a"
+  ],
+  "joined_exact": true,
+  "wake_check": true,
+  "wake_poll": true,
+  "wake_ack": true,
+  "wake_reply": false,
+  "signed_ping": true,
+  "signed_upload": true,
+  "signed_reply": true,
+  "signed_key_register": true,
+  "signed_reply_commit_error_audit_fields": true
+}
