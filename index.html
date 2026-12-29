@@ -110,7 +110,8 @@
 <button id="inboxRotateBtn" class="menu-item"><span><b>تدوير سر توقيع الصندوق</b><small>سر جديد يظهر مرة واحدة لصاحب الحساب بس؛ القديم يبطل</small></span></button>
 <div id="inboxSecretOut" class="card pad" aria-live="polite" hidden></div>
 <button id="inboxDisableBtn" class="menu-item"><span><b>إيقاف الصندوق</b></span></button>
-<button id="wakeInfoBtn" class="menu-item"><span><b>معرف إيقاظ (التنبيه والتطبيق مقفول)</b><small id="wakeState">المساعد بيولّد المعرف عنده ويسجّل بصمته بس من جلسته؛ المعرف نفسه ما بيظهرش هنا ولا بيعدي في متصفح أو رسالة. دوس لمعرفة الحالة</small></span></button>
+<button id="wakeInfoBtn" class="menu-item"><span><b>معرف إيقاظ (التنبيه والتطبيق مقفول)</b><small id="wakeState">المساعد بيولّد المعرف عنده ويسجّل بصمته بس؛ المعرف نفسه ما بيظهرش هنا ولا بيعدي في متصفح أو رسالة. دوس لمعرفة الحالة</small></span></button>
+<form id="wakeRegisterForm" class="menu-item"><span><b>سجل بصمة معرف الإيقاظ</b><small>الصق بصمة SHA-256 بس (64 حرف hex صغير). البصمة آمنة للنقل واللصق هنا، أما المعرف نفسه فلا: ما تلصقهوش ولا تبعته لحد، وخليه في ملفه المقفول عند المساعد.</small></span><input id="wakeHash" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" pattern="[0-9a-f]{64}" placeholder="0123456789abcdef…" aria-label="بصمة SHA-256 لمعرف الإيقاظ" required><button>سجل البصمة</button></form>
 <div id="wakeOut" class="card pad" aria-live="polite" hidden></div>
 <button id="wakeRevokeBtn" class="menu-item"><span><b>إلغاء معرف الإيقاظ</b><small>المعرف الحالي يبطل فورًا</small></span></button>
 <h3 class="settings-group">الحساب</h3><button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
@@ -121,4 +122,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=10"></script><script type="module" src="app.js?v=44"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=45"></script></body></html>

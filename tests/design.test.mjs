@@ -22,7 +22,7 @@ for (const token of [".home-hero", ".assistant-strip", ".room-cards", ".work-sta
   assert(css.includes(token), `missing style ${token}`);
 }
 assert(index.includes("styles.css?v=33"));
-assert(index.includes("app.js?v=44"));
+assert(index.includes("app.js?v=45"));
 
 // Yasmin review 2026-12-29: her violet bubble must stay light/comfortable
 // (identity kept, contrast kept), in light and dark themes.
@@ -84,3 +84,14 @@ assert(!index.includes("wakeIssueBtn"), "wake issue button must be gone");
 assert(index.includes("بيولّد المعرف عنده ويسجّل بصمته بس"), "local-generation wording missing");
 assert(!app.includes("wake_issue"), "browser must not call wake_issue");
 assert(app.includes('pushCall("wake_status")'), "wake status check missing");
+
+// Wake hash registration from the browser session (assistant session may
+// not be available outside the browser): paste fingerprint only.
+assert(index.includes('id="wakeRegisterForm"'), "wake register form missing");
+assert(index.includes('id="wakeHash"'), "wake hash input missing");
+assert(index.includes("سجل البصمة"), "wake register button missing");
+assert(index.includes("البصمة آمنة للنقل واللصق هنا، أما المعرف نفسه فلا"), "hash-vs-token safety wording missing");
+assert(app.includes('pushCall("wake_register", { token_hash: hash })'), "wake_register call missing");
+assert(app.includes("/^[0-9a-f]{64}$/"), "wake hash format validation missing");
+assert(app.includes("اتسجلت البصمة ✓"), "wake register success message missing");
+assert(app.includes("ما اتسجلتش البصمة:"), "wake register error message missing");

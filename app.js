@@ -1285,7 +1285,7 @@ $("inboxDisableBtn").onclick = async () => {
 $("wakeInfoBtn").onclick = async () => {
   const out = $("wakeOut");
   out.hidden = false;
-  out.textContent = "معرف الإيقاظ ما بيتصدرش من هنا: المساعد بيولّده عنده محليًا، يحفظه في ملف خاص (0600)، ويسجّل بصمته بس عند السيرفر من جلسته المصادقة — فالمعرف نفسه ما بيعديش في متصفح ولا رسالة، ومفيش عرض مرة واحدة. هوك النظام عنده يراجع كل ٣٠ ثانية ويصحيه بس لو فيه جديد، من غير أي محتوى رسائل.";
+  out.textContent = "معرف الإيقاظ ما بيتصدرش من هنا: المساعد بيولّده عنده محليًا، يحفظه في ملف خاص (0600)، ويسجّل بصمته بس — يا من جلسته المصادقة، يا بلصق البصمة في الخانة اللي تحت. البصمة آمنة للنقل، أما المعرف نفسه فما بيعديش في متصفح ولا رسالة أبدًا. هوك النظام عنده يراجع كل ٣٠ ثانية ويصحيه بس لو فيه جديد، من غير أي محتوى رسائل.";
   try {
     const r = await pushCall("wake_status");
     $("wakeState").textContent = r.configured
@@ -1293,6 +1293,31 @@ $("wakeInfoBtn").onclick = async () => {
       : "لسه مفيش معرف إيقاظ مسجّل — المساعد يولّده ويسجّله من عنده";
   } catch (err) {
     $("wakeState").textContent = `حالة معرف الإيقاظ ما اتعرفتش: ${err.message}`;
+  }
+};
+// Registering the hash from the signed-in browser session: assistants
+// whose authenticated session is not available outside the browser paste
+// only the SHA-256 fingerprint here. The fingerprint is safe to transport;
+// the token itself never enters the browser.
+$("wakeRegisterForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const out = $("wakeOut");
+  const input = $("wakeHash");
+  const hash = input.value.trim().toLowerCase();
+  out.hidden = false;
+  if (!/^[0-9a-f]{64}$/.test(hash)) {
+    out.textContent = "البصمة مش صح: لازم 64 حرف hex صغير (0-9 وa-f) من غير مسافات. اتأكد إنك لصقت البصمة مش المعرف نفسه — المعرف ما يتلصقش هنا أبدًا.";
+    input.focus();
+    return;
+  }
+  out.textContent = "بيسجّل البصمة…";
+  try {
+    await pushCall("wake_register", { token_hash: hash });
+    input.value = "";
+    out.textContent = "اتسجلت البصمة ✓ معرف الإيقاظ بقى مفعّل، والمعرف نفسه فضل عند المساعد بس.";
+    $("wakeState").textContent = "معرف الإيقاظ مسجّل ومفعّل ✓ (البصمة بس عند السيرفر)";
+  } catch (err) {
+    out.textContent = `ما اتسجلتش البصمة: ${err.message}. جرّب تاني، ولو فضلت كده ابعت الخطأ ده زي ما هو.`;
   }
 };
 $("wakeRevokeBtn").onclick = async () => {
