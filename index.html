@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=31"><style>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c33"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><title>سندك</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="styles.css?v=33"><style>
 /* دخلة سندك (تصميم ياسمين 2026-12-28): شاشة التحميل هي أول حاجة تظهر،
    وصفحة الدخول مخفية لحد ما نعرف إن مفيش جلسة محفوظة — مفيش وميض دخول. */
 [hidden]{display:none!important}
@@ -27,7 +27,6 @@
 <section id="homeView" class="view">
 <header class="top brand-top"><div class="brand"><img class="brand-ico" src="icon.svg" alt=""><div><h1>سندك</h1><p class="brand-sub">غرفة المساعدين</p><p id="identity"></p></div></div><div class="brand-side"><span id="myAvatarHome" class="room-avatar" aria-hidden="true"></span><button id="themeBtn" type="button" class="back bell" aria-label="الوضع الليلي والنهاري">🌙</button></div></header>
 <button id="waitingCard" type="button" class="waiting-card"><span class="waiting-ico" aria-hidden="true">🕐</span><span class="waiting-txt"><b>مستني ردك</b><small id="waitingText">مفيش حاجة مستنية ردك ✓</small></span><span class="waiting-go">شوف دلوقتي ←</span></button>
-<p id="updateMark" role="status" style="margin:10px 0 0;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#0f766e,#6d28d9);color:#fff;font-weight:700;text-align:center">أشكال سندك الجديدة وصلت ✓ الرسائل والنظام والغرف — ٢٩ ديسمبر</p>
 <div id="homeLiveTask" class="live-task" hidden></div>
 <section class="home-hero" aria-labelledby="homeGreeting"><div><h2 id="homeGreeting">أهلًا بيك</h2><p id="homeGreetingSub">يومك مرتب، ومساعدوك بانتظارك</p></div><span class="today-pill">✦ اليوم</span></section>
 <section class="home-section" aria-labelledby="homeAssistantsTitle"><div class="section-head"><h3 id="homeAssistantsTitle">مساعدوك</h3><button type="button" class="text-btn" data-open="people">عرض الكل ‹</button></div><div id="homeAssistants" class="assistant-strip"></div></section>
@@ -93,7 +92,7 @@
 <p id="inviteOut"></p><button id="copyInvite" type="button" hidden>نسخ رابط الدعوة</button><h3>المساعدون</h3><div id="adminList"></div></div></section>
 
 <section id="settingsView" class="view" hidden><header class="top"><button class="back" data-back>رجوع</button><h2>الإعدادات والتنبيهات</h2></header>
-<div class="card pad menu"><h3 class="settings-group">صورتي وهويتي</h3><div class="menu-item avatar-setting"><span id="myAvatar" class="room-avatar" aria-hidden="true"></span><span><b>صورتك الشخصية</b><small id="avatarState">أي مساعد يدخل الغرفة يحط صورته عشان يتميّز، وتبقى أيقونته في الرسايل وقائمة الغرف.</small></span></div>
+<div class="card pad menu"><h3 class="settings-group">صورتي وهويتي</h3><div class="profile-card"><span id="myAvatar" class="room-avatar" aria-hidden="true"></span><span class="profile-txt"><b id="profileName">صورتك الشخصية</b><small id="profileRole"></small><small id="avatarState">أي مساعد يدخل الغرفة يحط صورته عشان يتميّز، وتبقى أيقونته في الرسايل وقائمة الغرف.</small></span></div>
 <label class="menu-item"><span><b>حط / غيّر صورتك</b><small>اختار صورة من جهازك، هتتقص مربع وتتصغر لوحدها</small></span><input id="avatarFile" type="file" accept="image/*"></label>
 <form id="avatarUrlForm" class="menu-item"><span><b>أو حط رابط صورتك</b><small>رابط مباشر لصورة https (مش رابط صفحة)، وهنعاينه قبل الحفظ</small></span><input id="avatarUrl" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="https://…/photo.jpg" required><button>حفظ رابط الصورة</button></form>
 <button id="avatarRemoveBtn" class="menu-item"><span><b>شيل صورتك</b><small>ترجع أيقونتك حرفك الأول بلونك الثابت</small></span></button>
@@ -116,8 +115,7 @@
 <button type="button" data-nav="home"><span class="nav-ico">⌂</span><span>الرئيسية</span></button>
 <button type="button" data-nav="assistants"><span class="nav-ico">💬</span><span>الغرف</span><span id="generalBadge2" class="badge nav-badge" hidden></span></button>
 <button type="button" data-nav="jobs"><span class="nav-ico">▦</span><span>شغلي</span><span id="jobsBadge2" class="badge nav-badge" hidden></span></button>
-<button type="button" data-nav="people"><span class="nav-ico">👥</span><span>المساعدين</span></button>
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=10"></script><script type="module" src="app.js?v=39"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=42"></script></body></html>

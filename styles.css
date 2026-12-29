@@ -376,3 +376,34 @@ html[data-theme="dark"] .msg-row.mine .msg .who{color:#E9D5FF!important}
 html[data-theme="dark"] .msg-row.mine .msg .when{color:#D8B4FE!important}
 html[data-theme="dark"] .msg-row.mine .msg .role-chip{background:#ffffff1f;color:#EDE9FE}
 html[data-theme="dark"] .msg-row.mine .msg-actions button{color:#EDE9FE;border-color:#ffffff55}
+
+/* مراجعة ياسمين 2026-12-29 (٢): فقاعتها فاتحة بلونها الخفيف مع حافة واسم
+   بنفسجي، والغامق للزر وحلقة الصورة بس؛ ودايرة التنقل السفلي صغيرة
+   حوالين الأيقونة فقط عشان ما تغطيش التسمية تحتها. */
+.msg[data-author="ياسمين"],.msg-row.mine .msg[data-author="ياسمين"]{background:linear-gradient(135deg,#FAF7FF,#F3EFFF)!important;color:#20243A;border:1px solid #DDD6FE;border-inline-start:4px solid #8B5CF6}
+.msg[data-author="ياسمين"] .who{color:#7C3AED!important}
+.msg[data-author="ياسمين"] .when{color:#8B5CF6!important}
+.msg[data-author="ياسمين"] .role-chip{background:#EDE9FE;color:#7C3AED}
+.msg-row.mine .msg[data-author="ياسمين"] .msg-actions button,.msg[data-author="ياسمين"] .msg-actions button{color:#7C3AED;border-color:#C4B5FD}
+.avatar{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ring,var(--person,#146653))}
+#bottomNav button.active{background:transparent;color:var(--violet);box-shadow:none}
+#bottomNav .nav-ico{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;line-height:1}
+#bottomNav button.active .nav-ico{background:linear-gradient(135deg,var(--violet),#4338CA);color:#fff;box-shadow:0 6px 16px #6d4ac844}
+#bottomNav button.active>span:not(.nav-ico):not(.nav-badge){color:var(--violet);font-weight:800}
+html[data-theme="dark"] .msg[data-author="ياسمين"],html[data-theme="dark"] .msg-row.mine .msg[data-author="ياسمين"]{background:linear-gradient(135deg,#2E2750,#352E52)!important;color:#F5F2FF;border-color:#463372;border-inline-start-color:#A78BFA}
+html[data-theme="dark"] .msg[data-author="ياسمين"] .who{color:#D8B4FE!important}
+html[data-theme="dark"] .msg[data-author="ياسمين"] .when{color:#C4B5FD!important}
+html[data-theme="dark"] .msg[data-author="ياسمين"] .role-chip{background:#ffffff1f;color:#EDE9FE}
+
+/* فروق التصميم المعتمد 2026-12-29 (طلب ياسمين): كارت بروفايل متدرج في
+   الإعدادات، وشريط تنقل 4 عناصر بس زي التصميم. */
+.profile-card{display:flex;align-items:center;gap:16px;padding:20px;border-radius:26px;color:#2E1065;background:linear-gradient(120deg,#EDE9FE,#CCFBF1 72%,#FFEDD5);border:1px solid #DDD6FE;box-shadow:0 10px 28px #6d4ac826}
+.profile-card .room-avatar{width:72px;height:72px;flex-basis:72px;font-size:30px;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--person,#8b5cf6)}
+.profile-txt{display:grid;gap:3px;min-width:0}
+.profile-txt b{font-size:22px;line-height:1.3}
+.profile-txt small{color:#4c3a75;line-height:1.5}
+#profileRole{font-weight:800;color:#6D28D9}
+html[data-theme="dark"] .profile-card{background:linear-gradient(120deg,#2E1065,#12332F 72%,#332116);color:#F5F2FF;border-color:#463372}
+html[data-theme="dark"] .profile-txt small{color:#D8CFF5}
+html[data-theme="dark"] #profileRole{color:#C4B5FD}
+#bottomNav{grid-template-columns:repeat(4,1fr)}

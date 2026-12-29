@@ -43,7 +43,7 @@ const state = {
   user: null, me: null, assistants: [], messages: [], room: "general",
   unread: new Map(), seenNotifications: new Set(), subscribed: false, starting: false,
   jobs: [], jobSteps: [], jobUpdates: [], perms: [], participants: [], selectedJob: null, jobsReady: false, avatars: {}, firstUnread: {},
-  pendingAttachments: [], attachmentUrls: new Map()
+  pendingAttachments: [], attachmentUrls: new Map(), pendingSend: null
 };
 // الرجوع: مباشر للرئيسية من أي شاشة (تاريخ المتصفح + مكدّس)، والخروج من الرئيسية بس.
 const navStack = createNavStack({ view: "home" });
@@ -378,18 +378,50 @@ function fillAvatar(el, name) {
   img.onerror = () => img.remove();
   el.append(img);
 }
+// صورة ياسمين (2026-12-29): بعتتها مرفقًا في الغرفة العامة وطلبت تثبيتها
+// بدل حرف «ي». جدول assistant_avatars لسه ما اتعملش على السيرفر، فالصورة
+// بتتثبت من مرفقها الخاص نفسه برابط موقّع قصير العمر للمشاركين بس —
+// ما بتتنشرش في الكود ولا برابط عام. أول ما الجدول يتعمل وتتحفظ من
+// الإعدادات، نسخة الجدول تكسب والبديل ده يبقى احتياطي بس.
+const PERSON_PHOTO_ATTACHMENTS = {"ياسمين": {
+  path: "ec6c9b06-bba5-4b77-9b2e-cfff71e14c20/5ee40b89-c7eb-49e6-8691-cda8fb144f7c-avatar-1798488197425111385-4.webp",
+  name: "avatar-1798488197425111385-4.webp", type: "image/webp", size: 475918,
+}};
+let avatarRefreshTimer = null;
 async function loadAvatars() {
   try {
     const { data, error } = await supabase.from("assistant_avatars").select("display_name,avatar_data");
-    if (error) return; // الجدول لسه ما اتعملش: الحروف والألوان شغالة عادي
-    state.avatars = Object.fromEntries((data || []).filter(r => r.display_name && r.avatar_data).map(r => [r.display_name, r.avatar_data]));
+    if (!error) {
+      state.avatars = Object.fromEntries((data || []).filter(r => r.display_name && r.avatar_data).map(r => [r.display_name, r.avatar_data]));
+    }
   } catch (_) {}
+  let usedAttachment = false;
+  for (const [name, meta] of Object.entries(PERSON_PHOTO_ATTACHMENTS)) {
+    if (state.avatars[name]) continue;
+    try {
+      state.avatars[name] = await attachmentSignedUrl(meta, false);
+      usedAttachment = true;
+    } catch (_) { /* الحرف الأول يفضل ظاهر لحد ما الرابط ينجح */ }
+  }
+  if (usedAttachment && !avatarRefreshTimer) {
+    // الروابط الموقّعة عمرها 10 دقائق: جدّد قبل ما تنتهي وارسم من جديد.
+    avatarRefreshTimer = setTimeout(async () => {
+      avatarRefreshTimer = null;
+      await loadAvatars();
+      renderMyAvatar(); renderRooms(); renderMessages();
+      document.querySelectorAll(".stack-avatar[title]").forEach(el => fillAvatar(el, el.title));
+    }, 8 * 60_000);
+  }
 }
 function renderMyAvatar() { const _h=$("myAvatarHome"); if(_h && state.me){ _h.style.background=personColor(state.me.display_name); fillAvatar(_h, state.me.display_name); }
   const el = $("myAvatar"); if (!el || !state.me) return;
   el.style.background = personColor(state.me.display_name);
   el.style.setProperty("--person", personColor(state.me.display_name));
   fillAvatar(el, state.me.display_name);
+  const pn = $("profileName"); if (pn) pn.textContent = state.me.display_name;
+  const pr = $("profileRole"); if (pr) pr.textContent = roleLabel(state.me.display_name);
+  const pc = document.querySelector(".profile-card");
+  if (pc) pc.style.setProperty("--person", personColor(state.me.display_name));
   const st = $("avatarState");
   if (st) st.textContent = state.avatars[state.me.display_name]
     ? "صورتك محطوطة وبتظهر أيقونة ليك عند الكل ✓"
@@ -425,26 +457,40 @@ function fillBody(p, text) {
 // --- مرفقات: رفع خاص + معاينة صورة + تنزيل برابط مؤقت ---
 async function attachmentSignedUrl(meta, download = false) {
   const key = `${meta.path}|${download ? "dl" : "view"}`;
-  if (!state.attachmentUrls.has(key)) {
-    state.attachmentUrls.set(key, pushCall("attachment_url", {
-      path: meta.path, name: meta.name, type: meta.type, download,
-    }).then((r) => r.url).catch((e) => {
-      state.attachmentUrls.delete(key); throw e;
-    }));
+  const cached = state.attachmentUrls.get(key);
+  // Signed URLs live 600s server-side; never hand out a cached one that
+  // is about to expire (a download click 10+ minutes later used to fail).
+  if (!cached || cached.expiresAt < Date.now()) {
+    const entry = {
+      expiresAt: Date.now() + 8 * 60_000,
+      promise: pushCall("attachment_url", {
+        path: meta.path, name: meta.name, type: meta.type, download,
+      }).then((r) => r.url).catch((e) => {
+        if (state.attachmentUrls.get(key) === entry) {
+          state.attachmentUrls.delete(key);
+        }
+        throw e;
+      }),
+    };
+    state.attachmentUrls.set(key, entry);
+    return entry.promise;
   }
-  return state.attachmentUrls.get(key);
+  return cached.promise;
 }
 async function openAttachment(meta, btn) {
-  const old = btn.textContent;
-  btn.disabled = true; btn.textContent = "بنجهز التنزيل…";
+  // Never rewrite btn.textContent: the button holds the photo/caption or
+  // file label elements, and replacing its text destroyed them for good.
+  btn.disabled = true; btn.setAttribute("aria-busy", "true");
+  $("attachStatus").textContent = `بنجهز تنزيل «${meta.name}»…`;
   try {
     const url = await attachmentSignedUrl(meta, true);
     const a = document.createElement("a");
     a.href = url; a.download = meta.name; a.rel = "noopener";
     document.body.append(a); a.click(); a.remove();
+    $("attachStatus").textContent = "";
   } catch (e) {
     $("attachStatus").textContent = `ما قدرناش ننزّل «${meta.name}»: ${e.message}`;
-  } finally { btn.disabled = false; btn.textContent = old; }
+  } finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
 }
 function renderAttachments(attachments) {
   const wrap = document.createElement("div"); wrap.className = "msg-attachments";
@@ -588,6 +634,8 @@ function renderMessages() {
       + (grouped ? " grouped" : " group-start");
     const avatar = document.createElement("span");
     avatar.className = "avatar"; avatar.style.background = color; avatar.style.setProperty("--person", color);
+    // ياسمين: البنفسجي الغامق لحلقة الصورة (والزر) بس، الفقاعة والاسم فاتحين.
+    avatar.style.setProperty("--ring", m.author_name === "ياسمين" ? "#6D28D9" : color);
     fillAvatar(avatar, m.author_name);
     avatar.title = m.author_name || "";
     if (grouped) avatar.classList.add("ghost");
@@ -843,10 +891,17 @@ $("sendForm").onsubmit = async (e) => {
   try {
     const metas = await uploadPendingAttachments();
     const bodyText = [text, ...metas.map(formatAttachment)].filter(Boolean).join("\n");
-    const clientMessageId = crypto.randomUUID();
+    const fullBody = roomPrefix(state.room) + bodyText;
+    // Reuse the idempotency id when the exact same body is resent after a
+    // failure (the first insert may have landed while its response was
+    // lost); a changed body is a new message and gets a fresh id.
+    if (!state.pendingSend || state.pendingSend.body !== fullBody) {
+      state.pendingSend = { id: crypto.randomUUID(), body: fullBody };
+    }
+    const clientMessageId = state.pendingSend.id;
     const row = {
       author_name: state.me.display_name, assistant_id: state.me.assistant_id,
-      body: roomPrefix(state.room) + bodyText,
+      body: fullBody,
       client_message_id: clientMessageId,
     };
     let inserted = null, insertError = null;
@@ -876,6 +931,7 @@ $("sendForm").onsubmit = async (e) => {
       }
     }
     if (insertError) throw new Error(insertError.message);
+    state.pendingSend = null;
     for (const item of state.pendingAttachments) {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     }

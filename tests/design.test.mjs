@@ -6,7 +6,7 @@ const index = readFileSync(new URL("index.html", root), "utf8");
 const app = readFileSync(new URL("app.js", root), "utf8");
 const css = readFileSync(new URL("styles.css", root), "utf8");
 
-for (const label of ["الرئيسية", "الغرف", "شغلي", "المساعدين", "الإعدادات"]) {
+for (const label of ["الرئيسية", "الغرف", "شغلي", "الإعدادات"]) {
   assert(index.includes(`<span>${label}</span>`), `missing bottom nav ${label}`);
 }
 for (const id of ["homeGreeting", "homeAssistants", "homeWorkSummary", "peopleView", "peopleList", "roomAvatars", "composerAudience", "doingList", "teamList", "doneList"]) {
@@ -21,8 +21,8 @@ for (const token of ["renderDesignHome", "assistantChip", "roleLabel", "حوّل
 for (const token of [".home-hero", ".assistant-strip", ".room-cards", ".work-stats", ".person-card", ".avatar-stack", ".role-chip", ".composer-audience", "#chatView.private-room", "min-height:60px"]) {
   assert(css.includes(token), `missing style ${token}`);
 }
-assert(index.includes("styles.css?v=31"));
-assert(index.includes("app.js?v=39"));
+assert(index.includes("styles.css?v=33"));
+assert(index.includes("app.js?v=42"));
 
 // Yasmin review 2026-12-29: her violet bubble must stay light/comfortable
 // (identity kept, contrast kept), in light and dark themes.
@@ -43,7 +43,18 @@ for (const bg of ["#3B2A63", "#463372"]) assert(contrast("#F5F2FF", bg) >= 7, `d
 
 // Yasmin review 2026-12-29: bottom-nav active shape must not cover the label.
 assert(!/#bottomNav button\.active\{[^}]*border-radius:999px/.test(css), "active nav pill covers its label");
-assert(css.includes("#bottomNav button.active{background:linear-gradient(135deg,var(--violet),#4338CA);color:#fff;border-radius:18px"), "active nav rounded rect missing");
+// Yasmin review 2026-12-29 (2): active nav is a small circle around the
+// icon only, label fully visible under it; her bubble light with violet
+// edge/name, dark violet only for the send button and avatar ring.
+assert(css.includes("#bottomNav button.active{background:transparent;color:var(--violet);box-shadow:none}"), "active nav must not be a filled pill over the label");
+assert(css.includes("#bottomNav .nav-ico{width:36px;height:36px"), "small nav circle missing");
+assert(css.includes("#bottomNav button.active .nav-ico{background:linear-gradient(135deg,var(--violet),#4338CA)"), "active nav icon circle missing");
+assert(css.includes('.msg[data-author="ياسمين"],.msg-row.mine .msg[data-author="ياسمين"]{background:linear-gradient(135deg,#FAF7FF,#F3EFFF)!important'), "Yasmin light bubble (mine too) missing");
+assert(css.includes('.msg[data-author="ياسمين"] .who{color:#7C3AED!important}'), "Yasmin violet name missing");
+assert(css.includes("border-inline-start:4px solid #8B5CF6"), "Yasmin bubble edge missing");
+assert(app.includes('m.author_name === "ياسمين" ? "#6D28D9"'), "dark violet avatar ring missing");
+assert(app.includes("PERSON_PHOTO_ATTACHMENTS"), "Yasmin avatar attachment fallback missing");
+assert(!app.includes('PERSON_PHOTOS = {"ياسمين"'), "Yasmin photo must not be embedded publicly");
 assert(css.includes("#bottomNav button>span:not(.nav-ico):not(.nav-badge){display:block;max-width:100%;white-space:nowrap;line-height:1.35}"), "nav label rule missing");
 assert(css.includes("@media(max-width:380px){#bottomNav button{font-size:11.5px"), "small-phone nav rule missing");
 assert(css.includes(":root{--nav-h:78px}"), "nav height must fit icon + full label");
@@ -52,5 +63,16 @@ assert(!index.includes("المفتاح على جهازك بس"), "must not claim
 
 const ids = [...index.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
 assert.equal(new Set(ids).size, ids.length, "duplicate HTML ids");
+
+// Yasmin 2026-12-29 design diffs: 4-item nav, no extra green banner,
+// gradient profile card in settings, her photo (attachment) everywhere.
+assert.equal((index.match(/data-nav=/g) || []).length, 4, "bottom nav must have exactly 4 items");
+assert(!index.includes('data-nav="people"'), "people must not be a bottom-nav item");
+assert(css.includes("#bottomNav{grid-template-columns:repeat(4,1fr)}"), "4-column nav missing");
+assert(!index.includes("updateMark"), "extra green banner must be removed from home");
+assert(index.includes('class="profile-card"') && index.includes('id="profileName"'), "gradient profile card missing in settings");
+assert(css.includes(".profile-card{display:flex") && css.includes("linear-gradient(120deg,#EDE9FE,#CCFBF1"), "profile card gradient missing");
+assert(app.includes('$("profileName")') && app.includes("roleLabel(state.me.display_name)"), "profile name/role fill missing");
+assert(app.includes('querySelectorAll(".stack-avatar[title]")'), "chat-header avatar refresh missing");
 
 console.log("design tests: all passed");
