@@ -22,7 +22,7 @@ for (const token of [".home-hero", ".assistant-strip", ".room-cards", ".work-sta
   assert(css.includes(token), `missing style ${token}`);
 }
 assert(index.includes("styles.css?v=33"));
-assert(index.includes("app.js?v=43"));
+assert(index.includes("app.js?v=44"));
 
 // Yasmin review 2026-12-29: her violet bubble must stay light/comfortable
 // (identity kept, contrast kept), in light and dark themes.
@@ -76,3 +76,11 @@ assert(app.includes('$("profileName")') && app.includes("roleLabel(state.me.disp
 assert(app.includes('querySelectorAll(".stack-avatar[title]")'), "chat-header avatar refresh missing");
 
 console.log("design tests: all passed");
+
+// Wake token is generated locally by the assistant and registered by hash
+// only: the browser must never issue, show, or copy it.
+assert(index.includes('id="wakeInfoBtn"'), "wake info button missing");
+assert(!index.includes("wakeIssueBtn"), "wake issue button must be gone");
+assert(index.includes("بيولّد المعرف عنده ويسجّل بصمته بس"), "local-generation wording missing");
+assert(!app.includes("wake_issue"), "browser must not call wake_issue");
+assert(app.includes('pushCall("wake_status")'), "wake status check missing");

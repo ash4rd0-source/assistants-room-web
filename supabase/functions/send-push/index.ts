@@ -29,7 +29,7 @@ import {
 } from "./inbox.ts";
 import {
   checkWake,
-  issueWakeToken,
+  registerWakeToken,
   revokeWakeToken,
   wakeStatus,
   type WakeStore,
@@ -935,9 +935,16 @@ Deno.serve(async (req) => {
       if (!result) return json(req, { error: "معرّفات غير صالحة" }, 400);
       return json(req, result);
     }
-    if (action === "wake_issue") {
-      // Token returned exactly once; issuing again rotates (old dies).
-      return json(req, await issueWakeToken(wakeStore, user.id));
+    if (action === "wake_register") {
+      // Hash-only registration: the assistant generated the token locally
+      // and sends SHA-256(token) hex; the token never reaches the server.
+      // Registering again rotates (old token dies immediately).
+      const result = await registerWakeToken(
+        wakeStore, user.id, body.token_hash);
+      if (!result) {
+        return json(req, { error: "بصمة معرف إيقاظ غير صالحة" }, 400);
+      }
+      return json(req, result);
     }
     if (action === "wake_revoke") {
       return json(req, await revokeWakeToken(wakeStore, user.id));

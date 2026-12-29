@@ -8,9 +8,13 @@
 // AND pending > 0, so re-polls never re-wake. Content is then pulled via
 // the authenticated inbox_poll and acked after replying.
 //
-// Only the SHA-256 hash of the token is stored server-side. The token is
-// returned exactly once at issue/rotate and can be revoked instantly;
-// leaking it reveals only "a message exists", never the message.
+// The assistant generates the token locally on its own machine, keeps it
+// in a 0600 file, and registers only its SHA-256 hash here over its
+// authenticated session (wake_register). The token itself never passes
+// through a browser, a message, or this server, and is never shown once
+// anywhere. Only the hash is stored server-side; registration rotates
+// (the old token dies instantly) and revocation is instant. Leaking a
+// token reveals only "a message exists", never the message.
 
 export interface WakeTokenRow {
   user_id: string;
@@ -51,17 +55,30 @@ export async function hashWakeToken(token: string): Promise<string> {
     .map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Issue (or rotate) the caller's wake token. Any previous token stops
-// working immediately because only one hash row exists per user.
-export async function issueWakeToken(store: WakeStore, userId: string) {
-  const token = newWakeToken();
+const HASH_RE = /^[0-9a-f]{64}$/;
+
+export function isWakeTokenHash(raw: unknown): raw is string {
+  return typeof raw === "string" && HASH_RE.test(raw);
+}
+
+// Register (or rotate) the caller's wake token by hash only. The caller
+// generated the token locally and sends SHA-256(token) hex; the token
+// itself never reaches the server. Any previous token stops working
+// immediately because only one hash row exists per user. Returns null
+// for a malformed hash so the caller answers 400 without distinguishing.
+export async function registerWakeToken(
+  store: WakeStore,
+  userId: string,
+  rawHash: unknown,
+) {
+  if (!isWakeTokenHash(rawHash)) return null;
   await store.upsert({
     user_id: userId,
-    token_hash: await hashWakeToken(token),
+    token_hash: rawHash,
     created_at: new Date().toISOString(),
     last_used_at: null,
   });
-  return { ok: true, wake_token: token, shown_once: true };
+  return { ok: true, registered: true };
 }
 
 export async function revokeWakeToken(store: WakeStore, userId: string) {

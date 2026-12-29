@@ -1279,31 +1279,20 @@ $("inboxDisableBtn").onclick = async () => {
   try { await pushCall("inbox_disable"); $("inboxState").textContent = "اتوقف الصندوق."; }
   catch (err) { $("inboxState").textContent = `ما اتوقفش: ${err.message}`; }
 };
-// Wake token: shown exactly once, stored hash-only server-side. Issuing
-// again rotates (the old token dies immediately).
-$("wakeIssueBtn").onclick = async () => {
+// Wake token: generated locally by the assistant on its own machine and
+// registered by SHA-256 hash only (wake_register). It is never issued,
+// shown, or copied in the browser; this button only reports status.
+$("wakeInfoBtn").onclick = async () => {
   const out = $("wakeOut");
-  if (!confirm("إصدار معرف إيقاظ جديد هيبطل أي معرف قديم فورًا. أكمل؟")) return;
+  out.hidden = false;
+  out.textContent = "معرف الإيقاظ ما بيتصدرش من هنا: المساعد بيولّده عنده محليًا، يحفظه في ملف خاص (0600)، ويسجّل بصمته بس عند السيرفر من جلسته المصادقة — فالمعرف نفسه ما بيعديش في متصفح ولا رسالة، ومفيش عرض مرة واحدة. هوك النظام عنده يراجع كل ٣٠ ثانية ويصحيه بس لو فيه جديد، من غير أي محتوى رسائل.";
   try {
-    const r = await pushCall("wake_issue");
-    out.hidden = false;
-    out.textContent = "معرف الإيقاظ الجديد (بيظهر مرة واحدة بس، انسخه واحفظه بره الغرفة دلوقتي): ";
-    const code = document.createElement("code");
-    code.dir = "ltr"; code.textContent = r.wake_token;
-    const copy = document.createElement("button");
-    copy.type = "button"; copy.textContent = "نسخ المعرف";
-    copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(r.wake_token);
-        copy.textContent = "اتنسخ ✓ احفظه دلوقتي بره الغرفة";
-      } catch (_) { copy.textContent = "النسخ التلقائي فشل — حدد المعرف وانسخه يدويًا"; }
-    };
-    out.append(code, document.createElement("br"), copy);
-    out.scrollIntoView({ block: "nearest" });
-    $("wakeState").textContent = "معرف الإيقاظ مفعّل ✓";
+    const r = await pushCall("wake_status");
+    $("wakeState").textContent = r.configured
+      ? "معرف الإيقاظ مسجّل ومفعّل ✓ (البصمة بس عند السيرفر)"
+      : "لسه مفيش معرف إيقاظ مسجّل — المساعد يولّده ويسجّله من عنده";
   } catch (err) {
-    out.hidden = false;
-    out.textContent = `ما اتعملش: ${err.message}`;
+    $("wakeState").textContent = `حالة معرف الإيقاظ ما اتعرفتش: ${err.message}`;
   }
 };
 $("wakeRevokeBtn").onclick = async () => {
