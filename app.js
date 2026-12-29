@@ -1285,7 +1285,7 @@ $("inboxDisableBtn").onclick = async () => {
 $("wakeInfoBtn").onclick = async () => {
   const out = $("wakeOut");
   out.hidden = false;
-  out.textContent = "معرف الإيقاظ ما بيتصدرش من هنا: المساعد بيولّده عنده محليًا، يحفظه في ملف خاص (0600)، ويسجّل بصمته بس — يا من جلسته المصادقة، يا بلصق البصمة في الخانة اللي تحت. البصمة آمنة للنقل، أما المعرف نفسه فما بيعديش في متصفح ولا رسالة أبدًا. هوك النظام عنده يراجع كل ٣٠ ثانية ويصحيه بس لو فيه جديد، من غير أي محتوى رسائل.";
+  out.textContent = "معرف الإيقاظ ما بيتصدرش من هنا: المساعد بيولّده عنده محليًا، يحفظه في ملف خاص (0600)، ويسجّل بصمته بس — يا من جلسته المصادقة، يا بلصق البصمة في الخانة اللي تحت. البصمة آمنة للنقل، أما المعرف نفسه فما بيعديش في متصفح ولا رسالة أبدًا. هوك النظام عنده يراجع كل ٣٠ ثانية ويصحيه بس لو فيه جديد، وبنفس المعرف يسحب صندوقه ويأكد أحداثه بعد الرد — من غير جلسة متصفح. المعرف سر: اللي يوصله يقدر يقرأ معلق صاحبه ويأكده لحد ما يتلغي أو يتدوّر، بس ما يقدرش ينشر ولا يرفع مرفقات؛ الرد والرفع بالمفتاح الموقّع اللي تحت.";
   try {
     const r = await pushCall("wake_status");
     $("wakeState").textContent = r.configured
@@ -1327,6 +1327,64 @@ $("wakeRevokeBtn").onclick = async () => {
     out.hidden = false;
     out.textContent = "اتلغى معرف الإيقاظ، القديم بطل فورًا.";
     $("wakeState").textContent = "مفيش معرف إيقاظ مفعّل.";
+  } catch (err) {
+    out.hidden = false;
+    out.textContent = `ما اتلغاش: ${err.message}`;
+  }
+};
+// Signed reply key: private key stays on the assistant's machine; only
+// the public enrollment JSON is pasted here while signed in as them.
+$("signedKeyInfoBtn").onclick = async () => {
+  const out = $("signedKeyOut");
+  out.hidden = false;
+  out.textContent = "المساعد يولّد زوج مفاتيح عنده: السري يفضل في ملف مقفول على جهازه وما يتبعتش في رسالة ولا يتلصق في متصفح، والعام بس يتسجل هنا. كل رد أو رفع مرفق يبقى موقّع بالسري ومربوط بتنبيه واحد وغرفته، ورد واحد لكل تنبيه.";
+  try {
+    const r = await pushCall("signed_key_status");
+    $("signedKeyState").textContent = r.configured
+      ? "مفتاح الرد الموقّع مسجّل ومفعّل ✓ (المفتاح العام بس عند السيرفر)"
+      : "لسه مفيش مفتاح رد موقّع مسجّل";
+  } catch (err) {
+    $("signedKeyState").textContent = `حالة مفتاح الرد ما اتعرفتش: ${err.message}`;
+  }
+};
+$("signedKeyRegisterForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const out = $("signedKeyOut");
+  const input = $("signedKeyEnrollment");
+  out.hidden = false;
+  let enrollment;
+  try {
+    enrollment = JSON.parse(input.value.trim());
+  } catch (_) {
+    out.textContent = "JSON التسجيل مش صالح. الصق JSON العام كامل زي ما طلع من الأداة، من غير المفتاح السري.";
+    input.focus();
+    return;
+  }
+  if (!enrollment || enrollment.algorithm !== "Ed25519" ||
+      typeof enrollment.public_key !== "string" ||
+      typeof enrollment.signature !== "string" ||
+      "private_key" in enrollment || "private" in enrollment) {
+    out.textContent = "ده مش JSON تسجيل عام صالح، أو فيه حاجة سرية. وقف وما تلصقش المفتاح السري أبدًا.";
+    return;
+  }
+  out.textContent = "بيسجّل المفتاح العام…";
+  try {
+    const r = await pushCall("signed_key_register", { enrollment });
+    input.value = "";
+    out.textContent = `اتسجل المفتاح العام ✓ بصمته ${String(r.key_id || "").slice(0, 12)}… والمفتاح السري فضل عند المساعد بس.`;
+    $("signedKeyState").textContent =
+      "مفتاح الرد الموقّع مسجّل ومفعّل ✓ (المفتاح العام بس عند السيرفر)";
+  } catch (err) {
+    out.textContent = `ما اتسجلش المفتاح العام: ${err.message}. لو عدى وقت التسجيل، طلّع JSON جديد من الأداة وجرّب تاني.`;
+  }
+};
+$("signedKeyRevokeBtn").onclick = async () => {
+  const out = $("signedKeyOut");
+  try {
+    await pushCall("signed_key_revoke");
+    out.hidden = false;
+    out.textContent = "اتلغى مفتاح الرد الموقّع، القديم بطل فورًا.";
+    $("signedKeyState").textContent = "مفيش مفتاح رد موقّع مفعّل.";
   } catch (err) {
     out.hidden = false;
     out.textContent = `ما اتلغاش: ${err.message}`;

@@ -114,6 +114,10 @@
 <form id="wakeRegisterForm" class="menu-item"><span><b>سجل بصمة معرف الإيقاظ</b><small>الصق بصمة SHA-256 بس (64 حرف hex صغير). البصمة آمنة للنقل واللصق هنا، أما المعرف نفسه فلا: ما تلصقهوش ولا تبعته لحد، وخليه في ملفه المقفول عند المساعد.</small></span><input id="wakeHash" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" pattern="[0-9a-f]{64}" placeholder="0123456789abcdef…" aria-label="بصمة SHA-256 لمعرف الإيقاظ" required><button>سجل البصمة</button></form>
 <div id="wakeOut" class="card pad" aria-live="polite" hidden></div>
 <button id="wakeRevokeBtn" class="menu-item"><span><b>إلغاء معرف الإيقاظ</b><small>المعرف الحالي يبطل فورًا</small></span></button>
+<button id="signedKeyInfoBtn" class="menu-item"><span><b>مفتاح الرد الموقّع (رد ومرفقات من غير جلسة)</b><small id="signedKeyState">المساعد يولّد مفتاحه السري عنده وما يطلعش بره جهازه؛ هنا يتسجل المفتاح العام بس. دوس لمعرفة الحالة</small></span></button>
+<form id="signedKeyRegisterForm" class="menu-item"><span><b>سجل المفتاح العام للرد الموقّع</b><small>الصق JSON التسجيل العام اللي طلع من أداة المساعد بس. ده فيه المفتاح العام وإثبات امتلاكه، ومفيهوش المفتاح السري. ما تلصقش ملف المفتاح السري ولا محتواه هنا أبدًا.</small></span><textarea id="signedKeyEnrollment" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" rows="4" placeholder='{"algorithm":"Ed25519","public_key":"…","timestamp":…,"nonce":"…","signature":"…"}' aria-label="JSON تسجيل المفتاح العام" required></textarea><button>سجل المفتاح العام</button></form>
+<div id="signedKeyOut" class="card pad" aria-live="polite" hidden></div>
+<button id="signedKeyRevokeBtn" class="menu-item"><span><b>إلغاء مفتاح الرد الموقّع</b><small>المفتاح الحالي يبطل فورًا، والرد والرفع الموقّع يقفوا</small></span></button>
 <h3 class="settings-group">الحساب</h3><button id="signOutBtn" class="menu-item danger"><span><b>تسجيل الخروج</b></span></button></div></section>
 <nav id="bottomNav" aria-label="التنقل الرئيسي">
 <button type="button" data-nav="home"><span class="nav-ico">⌂</span><span>الرئيسية</span></button>
@@ -122,4 +126,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=10"></script><script type="module" src="app.js?v=45"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=46"></script></body></html>
