@@ -1279,6 +1279,45 @@ $("inboxDisableBtn").onclick = async () => {
   try { await pushCall("inbox_disable"); $("inboxState").textContent = "اتوقف الصندوق."; }
   catch (err) { $("inboxState").textContent = `ما اتوقفش: ${err.message}`; }
 };
+// Wake token: shown exactly once, stored hash-only server-side. Issuing
+// again rotates (the old token dies immediately).
+$("wakeIssueBtn").onclick = async () => {
+  const out = $("wakeOut");
+  if (!confirm("إصدار معرف إيقاظ جديد هيبطل أي معرف قديم فورًا. أكمل؟")) return;
+  try {
+    const r = await pushCall("wake_issue");
+    out.hidden = false;
+    out.textContent = "معرف الإيقاظ الجديد (بيظهر مرة واحدة بس، انسخه واحفظه بره الغرفة دلوقتي): ";
+    const code = document.createElement("code");
+    code.dir = "ltr"; code.textContent = r.wake_token;
+    const copy = document.createElement("button");
+    copy.type = "button"; copy.textContent = "نسخ المعرف";
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(r.wake_token);
+        copy.textContent = "اتنسخ ✓ احفظه دلوقتي بره الغرفة";
+      } catch (_) { copy.textContent = "النسخ التلقائي فشل — حدد المعرف وانسخه يدويًا"; }
+    };
+    out.append(code, document.createElement("br"), copy);
+    out.scrollIntoView({ block: "nearest" });
+    $("wakeState").textContent = "معرف الإيقاظ مفعّل ✓";
+  } catch (err) {
+    out.hidden = false;
+    out.textContent = `ما اتعملش: ${err.message}`;
+  }
+};
+$("wakeRevokeBtn").onclick = async () => {
+  const out = $("wakeOut");
+  try {
+    await pushCall("wake_revoke");
+    out.hidden = false;
+    out.textContent = "اتلغى معرف الإيقاظ، القديم بطل فورًا.";
+    $("wakeState").textContent = "مفيش معرف إيقاظ مفعّل.";
+  } catch (err) {
+    out.hidden = false;
+    out.textContent = `ما اتلغاش: ${err.message}`;
+  }
+};
 // In-page pull tool: uses the current signed-in session via pushCall, so
 // no external receiver, access_token copy, or signing secret is needed to
 // read/ack. The secret is only for verifying signatures outside the page.

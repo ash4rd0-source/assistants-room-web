@@ -28,11 +28,19 @@ import {
   type InboxStore,
 } from "./inbox.ts";
 import {
+  checkWake,
+  issueWakeToken,
+  revokeWakeToken,
+  wakeStatus,
+  type WakeStore,
+} from "./wake.ts";
+import {
   addError,
   classifyAiBridgeResponse,
   emptyChannel,
   isDuplicateError,
   notificationRetryable,
+  shouldReleasePushClaim,
 } from "./delivery-core.ts";
 import {
   corsHeaders,
@@ -461,10 +469,50 @@ Deno.serve(async (req) => {
     },
   };
 
+  // Wake-check store: hash-only tokens, content-free signal (wake.ts).
+  const wakeStore: WakeStore = {
+    async getByHash(tokenHash) {
+      const { data } = await admin.from("wake_tokens")
+        .select("*").eq("token_hash", tokenHash).maybeSingle();
+      return data;
+    },
+    async getByUser(userId) {
+      const { data } = await admin.from("wake_tokens")
+        .select("*").eq("user_id", userId).maybeSingle();
+      return data;
+    },
+    async upsert(row) {
+      const { error } = await admin.from("wake_tokens")
+        .upsert(row, { onConflict: "user_id" });
+      if (error) throw error;
+    },
+    async remove(userId) {
+      await admin.from("wake_tokens").delete().eq("user_id", userId);
+    },
+    async touch(userId, iso) {
+      await admin.from("wake_tokens")
+        .update({ last_used_at: iso }).eq("user_id", userId);
+    },
+    async inboxSignal(userId) {
+      const [pendingRes, latestRes] = await Promise.all([
+        admin.from("notification_inbox")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId).is("acked_at", null),
+        admin.from("notification_inbox").select("seq")
+          .eq("user_id", userId).order("seq", { ascending: false })
+          .limit(1).maybeSingle(),
+      ]);
+      return {
+        pending: pendingRes.count || 0,
+        latestSeq: Number(latestRes.data?.seq || 0),
+      };
+    },
+  };
+
   async function wakeAiBridge(message: any) {
-    if (Deno.env.get("AI_BRIDGE_ENABLED") !== "true") {
-      return { status: "skipped", reason: "not_deployed_or_disabled" };
-    }
+    // No env gate: ai-bridge is deployed and authenticates itself; the
+    // enabled-connectors query below is the real on/off switch (zero
+    // enabled connectors = skipped, missing table = skipped with reason).
     const { data: connectors, error } = await admin.from("ai_connectors")
       .select("display_name").eq("enabled", true);
     if (error) {
@@ -661,7 +709,10 @@ Deno.serve(async (req) => {
     const anySuccess = web.sent > 0 || fcm.fcm_sent > 0 ||
       hooks.webhook_sent > 0 || hooks.skipped_duplicate > 0 ||
       inbox.stored > 0 || inbox.skipped_duplicate > 0;
-    if (!duplicateClaim && !anySuccess) {
+    if (shouldReleasePushClaim({
+      duplicateClaim, anySuccess,
+      webRetryable: web.retryable, fcmRetryable: fcm.retryable,
+    })) {
       await admin.from("push_log").delete()
         .eq("message_id", String(message.id));
     }
@@ -692,6 +743,23 @@ Deno.serve(async (req) => {
       return json(req, { error: "unauthorized" }, 401);
     }
     return json(req, await notifyMessage(body.record));
+  }
+
+  // --- Wake-check path (no session: the wake token is the credential,
+  // scoped to a content-free pending/latest_seq signal; see wake.ts) ---
+  if (body?.action === "wake_check") {
+    const key = String(body.wake_token || "").slice(0, 16);
+    if (!actionLimiter.check(`wake:${key}`).allowed) {
+      return json(req, { error: "طلبات كتير، استنى شوية", code: "rate_limited" }, 429);
+    }
+    try {
+      const signal = await checkWake(wakeStore, body.wake_token);
+      if (!signal) return json(req, { error: "معرف إيقاظ غير صالح" }, 401);
+      return json(req, signal);
+    } catch (_) {
+      // e.g. wake_tokens/seq not migrated yet: explicit, never a fake 0.
+      return json(req, { error: "فحص الإيقاظ لسه مش جاهز على السيرفر" }, 503);
+    }
   }
 
   // --- Authenticated paths ---
@@ -866,6 +934,16 @@ Deno.serve(async (req) => {
       const result = await ackInbox(inboxStore, user.id, body.ids);
       if (!result) return json(req, { error: "معرّفات غير صالحة" }, 400);
       return json(req, result);
+    }
+    if (action === "wake_issue") {
+      // Token returned exactly once; issuing again rotates (old dies).
+      return json(req, await issueWakeToken(wakeStore, user.id));
+    }
+    if (action === "wake_revoke") {
+      return json(req, await revokeWakeToken(wakeStore, user.id));
+    }
+    if (action === "wake_status") {
+      return json(req, await wakeStatus(wakeStore, user.id));
     }
     if (action === "delivery_status") {
       // Facts, not claims: which wake channels exist for the caller (or,
