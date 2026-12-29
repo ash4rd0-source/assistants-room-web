@@ -22,7 +22,7 @@ for (const token of [".home-hero", ".assistant-strip", ".room-cards", ".work-sta
   assert(css.includes(token), `missing style ${token}`);
 }
 assert(index.includes("styles.css?v=33"));
-assert(index.includes("app.js?v=45"));
+assert(index.includes("app.js?v=47"));
 
 // Yasmin review 2026-12-29: her violet bubble must stay light/comfortable
 // (identity kept, contrast kept), in light and dark themes.

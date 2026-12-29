@@ -699,7 +699,7 @@ function toggleTheme() {
 applyTheme((()=>{ try { return localStorage.getItem("room-theme"); } catch(_){ return null; } })()
   || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
 document.addEventListener("click", (e) => {
-  if (e.target.closest("#themeBtn,#themeBtn2")) toggleTheme();
+  if (e.target.closest("#themeBtn")) toggleTheme();
 });
 function selectRoom(room) {
   state.room = room;
@@ -753,6 +753,7 @@ async function loadData() {
   state.messages.forEach(m => state.seenNotifications.add(m.id));
   $("identity").textContent = `أنت تكتب باسم ${me.display_name}`;
   $("adminMenu").hidden = !me.is_owner;
+  if ($("peopleAddBtn")) $("peopleAddBtn").hidden = !me.is_owner;
   renderRooms(); renderMessages(); loadJobs();
 }
 function subscribe() {
@@ -1058,7 +1059,7 @@ document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
   if (b.dataset.open === "general") selectRoom("general");
   else showView(b.dataset.open);
 });
-$("peopleAddBtn") && ($("peopleAddBtn").onclick=()=>showView(state.me?.is_owner?"admin":"settings"));
+$("peopleAddBtn") && ($("peopleAddBtn").onclick=()=>showView("admin"));
 document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { if (!window.handleBack()) { renderRooms(); showView("home"); } });
 $("addAssistantForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -1537,7 +1538,7 @@ function renderJobs() {
   const q = ($("jobSearch").value || "").trim();
   const list = sortJobs(state.jobs).filter((j) => !q || j.title.includes(q) || (j.brief || "").includes(q));
   $("jobsList").replaceChildren(...(list.length ? list.map(jobRow) : [el("p", "مفيش شغلانات بعد.")]));
-  renderPerms();
+  renderPerms(); renderAssigneeOptions();
   renderLiveTaskCard();
   const current = state.jobs.find((j) => j.id === state.selectedJob);
   if (current) renderJobDetail(current);
@@ -1761,14 +1762,34 @@ function renderJobDetail(job) {
   box.replaceChildren(head, brief, plan, done, updates, actions);
 }
 $("jobSearch").oninput = renderJobs;
+function renderAssigneeOptions() {
+  const sel = $("newJobAssignee"); if (!sel) return;
+  const current = sel.value;
+  const people = state.participants.filter((p) => !p.disabled);
+  sel.replaceChildren(...people.map((p) => {
+    const o = el("option", p.display_name); o.value = p.user_id; return o;
+  }));
+  if (people.some((p) => p.user_id === current)) sel.value = current;
+}
 $("newJobForm").onsubmit = (e) => {
   e.preventDefault();
   jobAction(async () => {
+    const tools = $("newJobTools").value.trim();
+    const result = $("newJobBrief").value.trim();
+    const brief = [tools && `الأدوات: ${tools}`, result && `النتيجة المطلوبة: ${result}`]
+      .filter(Boolean).join("\n");
+    const assignee = $("newJobAssignee").value || state.me.user_id;
     const { data, error } = await supabase.from("work_items").insert({
-      title: $("newJobTitle").value.trim(), brief: $("newJobBrief").value.trim(),
-      created_by: state.me.user_id, assignee_id: state.me.user_id }).select("id").single();
+      title: $("newJobTitle").value.trim(), brief,
+      created_by: state.me.user_id, assignee_id: assignee }).select("id").single();
     if (error) throw new Error(error.message);
-    $("newJobTitle").value = ""; $("newJobBrief").value = "";
+    const steps = $("newJobSteps").value.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (steps.length) {
+      const { error: stepError } = await supabase.from("work_steps").insert(
+        steps.map((title, position) => ({ item_id: data.id, title, position, assignee_id: assignee })));
+      if (stepError) throw new Error(stepError.message);
+    }
+    for (const id of ["newJobTitle", "newJobTools", "newJobBrief", "newJobSteps"]) $(id).value = "";
     state.selectedJob = data.id;
   });
 };

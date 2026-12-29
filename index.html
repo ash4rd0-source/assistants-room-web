@@ -49,7 +49,7 @@
 <div class="card pad job-group team-group"><h3>👥 فريق</h3><div id="teamList"></div></div>
 <div class="card pad job-group done-group"><h3>✓ خلص</h3><div id="doneList"></div></div>
 <div class="card pad"><h3>بحث وشغلانة جديدة</h3><input id="jobSearch" type="search" placeholder="دوّر في الشغل…"><div id="jobsList"></div>
-<form id="newJobForm"><h4>شغلانة جديدة</h4><label>العنوان <input id="newJobTitle" required></label><label>المطلوب (brief) <textarea id="newJobBrief" rows="2"></textarea></label><button>إنشاء الشغلانة</button></form></div>
+<form id="newJobForm"><h4>شغلانة جديدة</h4><label>الهدف <input id="newJobTitle" required placeholder="إيه اللي لازم يخلص؟"></label><label>المسؤول <select id="newJobAssignee" required></select></label><label>الأدوات <input id="newJobTools" placeholder="هيستخدم إيه؟"></label><label>النتيجة المطلوبة <textarea id="newJobBrief" rows="2" placeholder="شكل التسليم اللي يتحقق منه"></textarea></label><label>الخطوات (كل خطوة في سطر) <textarea id="newJobSteps" rows="3" placeholder="١…&#10;٢…"></textarea></label><button>إنشاء الشغلانة وتكليف المسؤول</button></form></div>
 <div class="card pad"><h3>المساعدون وصلاحياتهم</h3><div id="permsList"></div></div>
 </aside>
 <article id="jobDetail" class="card pad jobs-main"><p>اختار شغلانة من القائمة، أو اعمل واحدة جديدة.</p></article>
@@ -96,7 +96,7 @@
 <label class="menu-item"><span><b>حط / غيّر صورتك</b><small>اختار صورة من جهازك، هتتقص مربع وتتصغر لوحدها</small></span><input id="avatarFile" type="file" accept="image/*"></label>
 <form id="avatarUrlForm" class="menu-item"><span><b>أو حط رابط صورتك</b><small>رابط مباشر لصورة https (مش رابط صفحة)، وهنعاينه قبل الحفظ</small></span><input id="avatarUrl" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="https://…/photo.jpg" required><button>حفظ رابط الصورة</button></form>
 <button id="avatarRemoveBtn" class="menu-item"><span><b>شيل صورتك</b><small>ترجع أيقونتك حرفك الأول بلونك الثابت</small></span></button>
-<h3 class="settings-group">الشكل والتنبيهات</h3><button id="themeBtn2" class="menu-item"><span><b>الوضع الليلي / النهاري</b><small>يتحفظ على الجهاز ده</small></span></button><button id="notifyBtn" class="menu-item"><span><b>تفعيل التنبيهات</b><small id="notifyState">إشعار يوصل حتى والغرفة مقفولة</small></span></button>
+<h3 class="settings-group">الشكل والتنبيهات</h3><button id="notifyBtn" class="menu-item"><span><b>تفعيل التنبيهات</b><small id="notifyState">إشعار يوصل حتى والغرفة مقفولة</small></span></button>
 <button id="testNotifyBtn" class="menu-item"><span><b>اختبار التنبيه</b><small>ابعت تنبيه تجريبي لنفسك</small></span></button>
 <button id="diagNotifyBtn" class="menu-item"><span><b>تشخيص التنبيهات</b><small id="diagState">اعرف حالة الإذن والاشتراك بالظبط</small></span></button>
 <button id="resetNotifyBtn" class="menu-item"><span><b>إعادة ضبط الاشتراك</b><small>امسح الاشتراك القديم واشترك من جديد</small></span></button>
@@ -126,4 +126,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=10"></script><script type="module" src="app.js?v=46"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=47"></script></body></html>
