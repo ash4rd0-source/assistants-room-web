@@ -1,4 +1,4 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm";
 import { createExitGuard, createNavStack } from "./nav-core.js";
 import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, waitingJobs, isStale, canVerify, canEditJob, canChangePlan, dailySummary, summaryLine, liveTaskModel } from "./jobs-core.js";
 import { displayBody, formatAttachment, formatBytes, parseAttachments, validatePendingFiles } from "./attachments-core.js";
@@ -26,7 +26,12 @@ async function freshSession() {
   }
   return session;
 }
+let lastKeepAlive = 0;
 async function keepSessionAlive() {
+  // focus+visibility+online fire together on return; one check per 30s
+  // is enough, the rest only queued refresh calls behind entry.
+  if (Date.now() - lastKeepAlive < 30000) return;
+  lastKeepAlive = Date.now();
   try { await supabase.auth.startAutoRefresh(); } catch (_) {}
   try {
     const s = await freshSession();
@@ -814,12 +819,15 @@ async function loadData() {
   const [{ data: me, error: meError }, { data: assistants }, { data: messages }] = await Promise.all([
     supabase.from("room_participants").select("*").eq("user_id", state.user.id).single(),
     supabase.from("assistants").select("*").order("name"),
-    supabase.from("messages").select("id,author_name,body,created_at").order("created_at", { ascending: false }).limit(200)
+    supabase.from("messages").select("id,author_name,body,created_at").order("created_at", { ascending: false }).limit(100)
   ]);
   if (meError || !me) throw new Error("حسابك غير مربوط بهوية في الغرفة.");
   if (me.disabled) throw new Error("حسابك معطل. كلم أشرف.");
   state.me = me; state.assistants = assistants || []; state.messages = (messages || []).reverse();
-  await loadAvatars(); renderMyAvatar();
+  // الصور ما تعطلش الدخول: الواجهة تظهر الأول والحروف مكان الصور،
+  // وبعدين الصور توصل وتترسم من غير ما تستنى رابط موقّع.
+  loadAvatars().then(() => { renderMyAvatar(); renderRooms(); renderMessages(); }).catch(() => {});
+  renderMyAvatar();
   state.messages.forEach(m => state.seenNotifications.add(m.id));
   $("identity").textContent = `أنت تكتب باسم ${me.display_name}`;
   $("adminMenu").hidden = !me.is_owner;
@@ -1246,7 +1254,6 @@ if (!(await claimInviteIfPresent())) {
   // دخول محفوظ: لو الجلسة موجودة أو اتجددت ندخل على طول من غير ما نطلب دخول.
   let session = null;
   try { session = await freshSession(); } catch (_) {}
-  if (!session) { try { session = await freshSession(); } catch (_) {} }
   const ss = document.getElementById("sessionState");
   if (session) { if (ss) ss.textContent = "جلستك محفوظة، بندخّلك…"; showApp(session).catch(e => { state.starting = false; showAuth(e.message); }); }
   else if (location.hash.includes("access_token")) {
