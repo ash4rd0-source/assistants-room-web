@@ -342,7 +342,7 @@ html[data-theme="dark"] #bottomNav{background:#1d1a2eed}
 .role-chip{display:inline-flex;align-items:center;min-height:26px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--person) 13%,var(--surface));color:var(--person);font-size:12px;font-weight:800}
 .msg-head .when{margin-inline-start:auto}
 .msg p{font-size:16.5px;line-height:1.65}
-.msg.collapsed p{display:-webkit-box;-webkit-line-clamp:12;-webkit-box-orient:vertical;overflow:hidden}
+.msg.collapsed p{display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
 .msg-actions{opacity:.82;flex-wrap:wrap}
 .msg-actions button{min-height:44px;border-radius:999px;background:transparent}
 .msg-row.mine .msg-actions button{color:#5B21B6;border-color:#a78bfa99}
@@ -466,3 +466,6 @@ html[data-theme="dark"] .net-banner{background:#451A03;color:#FDE68A}
 .empty-state{text-align:center;padding:1.2rem .5rem}
 .reminder-row{display:flex;justify-content:space-between;gap:.7rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--border,#E5E7EB)}
 .reminder-row.due{color:#B91C1C;font-weight:800}
+
+.older-btn{display:block;margin:.4rem auto;padding:.45rem 1rem}
+.check-row{display:flex;gap:.5rem;align-items:center}

@@ -4,7 +4,7 @@ import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, wait
 import { displayBody, formatAttachment, formatBytes, parseAttachments, validatePendingFiles } from "./attachments-core.js";
 
 const cfg = window.ROOM_CONFIG;
-const APP_VERSION = 52; // سندك: تحديثات/دعم
+const APP_VERSION = 53; // سندك: تحديثات/دعم
 // الجلسة محفوظة على الجهاز وتتجدد لوحدها: مفتاح تخزين ثابت باسم سندك،
 // تجديد تلقائي، وتجديد عند الرجوع للصفحة/عودة النت قبل ما تنتهي.
 try { // نقل الجلسة القديمة للمفتاح الجديد عشان ما حدش يسجل دخول من الأول
@@ -677,11 +677,19 @@ function renderMessages() {
   if (q) list = list.filter(m =>
     normalizeSearch(cleanBody(m.body)).includes(q) ||
     normalizeSearch(m.author_name || "").includes(q));
-  list = list.slice(-80);
+  const totalInRoom = list.length;
+  const shownCount = q ? list.length : Math.min(totalInRoom, renderMessages.shown || 30);
+  list = list.slice(-shownCount);
   const nodes = [];
   let prevAuthor = null, prevDay = "", prevTime = 0;
   const unreadCount = state.firstUnread[state.room] || 0;
   const unreadStart = unreadCount ? Math.max(0, list.length - unreadCount) : -1;
+  if (!q && totalInRoom > list.length) {
+    const older=document.createElement("button"); older.type="button"; older.className="more-btn older-btn";
+    older.textContent=`عرض الأقدم (${totalInRoom-list.length} رسالة فوق)`;
+    older.onclick=()=>{ renderMessages.shown=(renderMessages.shown||30)+30; renderMessages(); };
+    nodes.push(older);
+  }
   if (!list.length) {
     const empty = document.createElement("p"); empty.className = "day-sep empty-state";
     empty.textContent = q ? "مفيش رسايل مطابقة للبحث ده" : showArchived ? "الأرشيف فاضي في الغرفة دي" : "لسه مفيش رسايل هنا — اكتب أول رسالة تحت";
@@ -743,7 +751,7 @@ function renderMessages() {
     archBtn.title="الأرشفة على جهازك بس، الرسالة ما بتتمسحش من الغرفة";
     archBtn.onclick=()=>{const s=archivedIds(); s.has(m.id)?s.delete(m.id):s.add(m.id); saveArchived(s); renderMessages();};
     actions.append(copy, quote, toJob, archBtn);
-    if ((parsed.text || "").length > 900) {
+    if ((parsed.text || "").length > 600) {
       article.classList.add("collapsed");
       const more=document.createElement("button"); more.type="button"; more.className="more-btn"; more.textContent="عرض الكل";
       more.onclick=()=>{ const open=article.classList.toggle("collapsed"); more.textContent=open?"عرض الكل":"طيّ الرسالة"; };
@@ -776,6 +784,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#themeBtn")) toggleTheme();
 });
 function selectRoom(room) {
+  renderMessages.shown = 30;
   state.room = room;
   state.firstUnread[room] = state.unread.get(room) || 0;
   state.unread.delete(room);
@@ -1884,8 +1893,9 @@ $("newJobForm").onsubmit = (e) => {
   jobAction(async () => {
     const tools = $("newJobTools").value.trim();
     const result = $("newJobBrief").value.trim();
-    const brief = [tools && `الأدوات: ${tools}`, result && `النتيجة المطلوبة: ${result}`]
-      .filter(Boolean).join("\n");
+    const source = ($("newJobSource")?.value || "").trim();
+    const brief = [tools && `الأدوات: ${tools}`, result && `النتيجة المطلوبة: ${result}`,
+      source && `المصدر: ${source}`].filter(Boolean).join("\n");
     const assignee = $("newJobAssignee").value || state.me.user_id;
     const norm=(s)=>String(s||"").trim().replace(/\s+/g," ").toLowerCase();
     const dup=state.jobs.find(j=>norm(j.title)===norm($("newJobTitle").value)&&j.assignee_id===assignee&&!j.status.startsWith("done"));
@@ -1895,12 +1905,13 @@ $("newJobForm").onsubmit = (e) => {
       created_by: state.me.user_id, assignee_id: assignee }).select("id").single();
     if (error) throw new Error(error.message);
     const steps = $("newJobSteps").value.split("\n").map((s) => s.trim()).filter(Boolean);
+    if ($("newJobPilot")?.checked) steps.unshift("تجربة صغيرة الأول على نطاق محدود، وبعد نجاحها بس التعميم");
     if (steps.length) {
       const { error: stepError } = await supabase.from("work_steps").insert(
         steps.map((title, position) => ({ item_id: data.id, title, position, assignee_id: assignee })));
       if (stepError) throw new Error(stepError.message);
     }
-    for (const id of ["newJobTitle", "newJobTools", "newJobBrief", "newJobSteps"]) $(id).value = "";
+    for (const id of ["newJobTitle", "newJobTools", "newJobBrief", "newJobSteps", "newJobSource"]) { const el=$(id); if(el) el.value=""; } if($("newJobPilot")) $("newJobPilot").checked=false;
     state.selectedJob = data.id;
   });
 };
