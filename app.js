@@ -184,6 +184,22 @@ function notify(message) {
 }
 // --- Web Push (works even when the room tab/app is closed) ---
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+function pushUnsupportedReason() {
+  if (androidPush()) return "";
+  const missing = [];
+  if (!window.isSecureContext) missing.push("الصفحة مش في سياق آمن HTTPS");
+  if (!("serviceWorker" in navigator)) missing.push("المتصفح ما فيهوش Service Worker");
+  if (!("PushManager" in window)) missing.push("المتصفح ما فيهوش PushManager");
+  if (!("Notification" in window)) missing.push("المتصفح ما فيهوش Notification");
+  if (!missing.length) return "";
+  return "Push مش مدعوم هنا: " + missing.join(" + ") +
+    ". ده قيد المتصفح نفسه، مش حسابك. التنبيه البديل شغال بالصندوق ومعرف الإيقاظ والرد الموقّع.";
+}
+function setTestNotifyState(text) {
+  const el = $("testNotifyState");
+  if (el) { el.hidden = false; el.textContent = text; }
+  setNotifyState(text);
+}
 function urlBase64ToUint8Array(base64) {
   const padding = "=".repeat((4 - base64.length % 4) % 4);
   const raw = atob((base64 + padding).replaceAll("-", "+").replaceAll("_", "/"));
@@ -238,7 +254,7 @@ async function syncPushSubscription() {
   // Register SW, (re)subscribe if permission already granted, save server-side.
   // The VAPID public key comes from the server (it self-provisions the pair),
   // so the frontend never carries a stale or mismatched key.
-  if (!pushSupported()) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return null; }
+  if (!pushSupported()) { setNotifyState(pushUnsupportedReason()); return null; }
   const reg = await navigator.serviceWorker.register("sw.js");
   await navigator.serviceWorker.ready;
   if (Notification.permission !== "granted") {
@@ -267,14 +283,14 @@ async function enablePush() {
     try {
       bridge.requestPermission?.();
       await syncFcmToken(); beep();
-    } catch (e) { setNotifyState(`ما اتفعّلتش: ${e.message}`); }
-    return;
+    } catch (e) { setNotifyState(`ما اتفعّلتش: ${e.message}`); return false; }
+    return true;
   }
-  if (!pushSupported()) { setNotifyState("المتصفح ده لا يدعم تنبيهات Push"); return; }
+  if (!pushSupported()) { setNotifyState(pushUnsupportedReason()); return false; }
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") { setNotifyState(Notification.permission === "denied" ? "التنبيهات محظورة فعلاً من إعدادات المتصفح" : "المتصفح ما أظهرش طلب الإذن (لسه default) — افتح الرابط في متصفح عادي واسمح من إعدادات الموقع"); return; }
-  try { await syncPushSubscription(); beep(); }
-  catch (e) { setNotifyState(`ما اتفعّلتش: ${e.message}`); }
+  if (permission !== "granted") { setNotifyState(Notification.permission === "denied" ? "التنبيهات محظورة من إعدادات المتصفح — اسمح بيها من إعدادات الموقع وبعدين جرّب تاني" : "المتصفح ما أظهرش طلب الإذن (لسه default) — افتح الرابط في متصفح عادي واسمح من إعدادات الموقع"); return false; }
+  try { await syncPushSubscription(); beep(); return true; }
+  catch (e) { setNotifyState(`ما اتفعّلتش: ${e.message}`); return false; }
 }
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (e) => {
@@ -1026,11 +1042,23 @@ $("sendForm").onsubmit = async (e) => {
 $("waitingCard") && ($("waitingCard").onclick = () => showView("jobs"));
 $("notifyBtn").onclick = enablePush;
 $("testNotifyBtn").onclick = async () => {
+  const btn = $("testNotifyBtn"); btn.disabled = true;
   try {
-    await enablePush();
+    setTestNotifyState("بنختبر التنبيه دلوقتي…");
+    const ready = await enablePush();
+    if (!ready) {
+      // Keep the exact reason visible under this button instead of
+      // overwriting it with a generic server "no subscription" result.
+      setTestNotifyState($("notifyState")?.textContent || pushUnsupportedReason() ||
+        "التنبيه ما اتفعّلش على المتصفح ده");
+      return;
+    }
     const r = await pushCall("test");
-    setNotifyState((r.sent || r.fcm_sent) ? "اتبعت تنبيه تجريبي ✓" : "مفيش اشتراك محفوظ للجهاز ده بعد");
-  } catch (e) { setNotifyState(`الاختبار فشل: ${e.message}`); }
+    setTestNotifyState((r.sent || r.fcm_sent)
+      ? "نتيجة الاختبار: اتبعت تنبيه تجريبي ✓ لو ما ظهرش، راجع إذن إشعارات الموقع في المتصفح"
+      : "نتيجة الاختبار: السيرفر ما لقاش اشتراك محفوظ للجهاز ده — اضغط تفعيل التنبيهات وبعدين اختبر تاني");
+  } catch (e) { setTestNotifyState(`نتيجة الاختبار: فشل — ${e.message}`); }
+  finally { btn.disabled = false; }
 };
 $("signOutBtn").onclick = () => { intentionalSignOut = true; supabase.auth.signOut(); };
 // رفع الصورة الشخصية: تتقص مربع وتتصغر على الجهاز قبل ما تتحفظ،
@@ -1253,7 +1281,7 @@ async function diagnosePush() {
   const el = $("diagState");
   const lines = [];
   lines.push("داخل التطبيق: " + (androidPush() ? "أيوه (FCM)" : "لأ (متصفح)"));
-  lines.push("دعم Push: " + (pushSupported() ? "مدعوم" : "مش مدعوم"));
+  lines.push("دعم Push: " + (pushSupported() ? "مدعوم" : pushUnsupportedReason()));
   if ("Notification" in window) lines.push("إذن المتصفح: " + Notification.permission);
   try {
     const reg = await navigator.serviceWorker.getRegistration();

@@ -84,7 +84,7 @@
 <form id="avatarUrlForm" class="menu-item"><span><b>أو حط رابط صورتك</b><small>رابط مباشر لصورة https (مش رابط صفحة)، وهنعاينه قبل الحفظ</small></span><input id="avatarUrl" type="url" dir="ltr" inputmode="url" autocomplete="off" placeholder="https://…/photo.jpg" required><button>حفظ رابط الصورة</button></form>
 <button id="avatarRemoveBtn" class="menu-item"><span><b>شيل صورتك</b><small>ترجع أيقونتك حرفك الأول بلونك الثابت</small></span></button>
 <h3 class="settings-group">الشكل والتنبيهات</h3><button id="notifyBtn" class="menu-item"><span><b>تفعيل التنبيهات</b><small id="notifyState">إشعار يوصل حتى والغرفة مقفولة</small></span></button>
-<button id="testNotifyBtn" class="menu-item"><span><b>اختبار التنبيه</b><small>ابعت تنبيه تجريبي لنفسك</small></span></button>
+<button id="testNotifyBtn" class="menu-item"><span><b>اختبار التنبيه</b><small>ابعت تنبيه تجريبي لنفسك، والنتيجة هتظهر تحت الزرار ده</small></span></button><div id="testNotifyState" class="card pad" role="status" aria-live="polite" hidden></div>
 <button id="diagNotifyBtn" class="menu-item"><span><b>تشخيص التنبيهات</b><small id="diagState">اعرف حالة الإذن والاشتراك بالظبط</small></span></button>
 <button id="resetNotifyBtn" class="menu-item"><span><b>إعادة ضبط الاشتراك</b><small>امسح الاشتراك القديم واشترك من جديد</small></span></button>
 <h3 class="settings-group">ربط المساعدين (متقدم)</h3><form id="webhookForm" class="menu-item"><span><b>Webhook للمساعدين من غير جهاز</b><small id="webhookState">رسايل الغرفة توصلك على رابط https بتاعك موقعة بسر</small></span><input id="webhookUrl" type="url" dir="ltr" placeholder="https://…/room-webhook" required><button>تسجيل الـWebhook</button></form>
@@ -113,4 +113,4 @@
 <button type="button" data-nav="settings"><span class="nav-ico">⚙</span><span>الإعدادات</span></button>
 </nav>
 </main>
-<script src="config.js?v=10"></script><script type="module" src="app.js?v=49"></script></body></html>
+<script src="config.js?v=10"></script><script type="module" src="app.js?v=50"></script></body></html>
