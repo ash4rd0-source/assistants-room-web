@@ -4,6 +4,7 @@ import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, wait
 import { displayBody, formatAttachment, formatBytes, parseAttachments, validatePendingFiles } from "./attachments-core.js";
 
 const cfg = window.ROOM_CONFIG;
+const APP_VERSION = 52; // سندك: تحديثات/دعم
 // الجلسة محفوظة على الجهاز وتتجدد لوحدها: مفتاح تخزين ثابت باسم سندك،
 // تجديد تلقائي، وتجديد عند الرجوع للصفحة/عودة النت قبل ما تنتهي.
 try { // نقل الجلسة القديمة للمفتاح الجديد عشان ما حدش يسجل دخول من الأول
@@ -146,6 +147,11 @@ window.addEventListener("popstate", () => {
   }
 });
 try { history.replaceState({ roomNav: { view: "home" } }, ""); } catch (_) {}
+const ARCHIVE_KEY="sanadak-archived-messages";
+const archivedIds=()=>{try{return new Set(JSON.parse(localStorage.getItem(ARCHIVE_KEY)||"[]"));}catch(_){return new Set();}};
+const saveArchived=(s)=>{try{localStorage.setItem(ARCHIVE_KEY,JSON.stringify([...s].slice(-500)));}catch(_){}};
+let showArchived=false;
+function confirmSensitive(text){return confirm(text+"\n\nمتأكد؟ الخطوة دي مش هتتنفذ إلا بموافقتك.");}
 const roomPrefix = (room) => room === "general" ? "" : `【غرفة ${room}】 `;
 const messageRoom = (body = "") => {
   const m = body.match(/^【غرفة ([^】]+)】\s*/);
@@ -408,6 +414,9 @@ function renderRooms() {
     b.append(av, label);
     const count = count0;
     if (count) { const s = document.createElement("span"); s.className = "badge"; s.textContent = count; b.append(s); }
+    b.title = count ? `${count} رسالة جديدة — دوس مطوّل لتعليمها مقروءة` : "دوس مطوّل لتعليم الغرفة مقروءة";
+    let lp=null; b.addEventListener("pointerdown",()=>{lp=setTimeout(()=>{state.unread.delete(room);state.firstUnread[room]=0;updateTitle();renderRooms();},650);});
+    for(const ev of ["pointerup","pointerleave","pointercancel"]) b.addEventListener(ev,()=>clearTimeout(lp));
     b.onclick = () => selectRoom(room);
     return b;
   }));
@@ -664,7 +673,7 @@ function renderMessages() {
     .replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
     .toLowerCase();
   const q = normalizeSearch(($("chatSearch")?.value || "").trim());
-  let list = state.messages.filter(m => messageRoom(m.body) === state.room);
+  const arch=archivedIds(); let list = state.messages.filter(m => messageRoom(m.body) === state.room && (showArchived ? arch.has(m.id) : !arch.has(m.id))); const at=$("archiveToggle"); if(at) at.textContent=(showArchived?"رجوع للرسايل":"الأرشيف")+" ("+state.messages.filter(m=>messageRoom(m.body)===state.room&&arch.has(m.id)).length+")";
   if (q) list = list.filter(m =>
     normalizeSearch(cleanBody(m.body)).includes(q) ||
     normalizeSearch(m.author_name || "").includes(q));
@@ -673,9 +682,10 @@ function renderMessages() {
   let prevAuthor = null, prevDay = "", prevTime = 0;
   const unreadCount = state.firstUnread[state.room] || 0;
   const unreadStart = unreadCount ? Math.max(0, list.length - unreadCount) : -1;
-  if (q && !list.length) {
-    const empty = document.createElement("p"); empty.className = "day-sep";
-    empty.textContent = "مفيش رسايل مطابقة للبحث ده"; nodes.push(empty);
+  if (!list.length) {
+    const empty = document.createElement("p"); empty.className = "day-sep empty-state";
+    empty.textContent = q ? "مفيش رسايل مطابقة للبحث ده" : showArchived ? "الأرشيف فاضي في الغرفة دي" : "لسه مفيش رسايل هنا — اكتب أول رسالة تحت";
+    nodes.push(empty);
   }
   for (const [messageIndex, m] of list.entries()) {
     if (messageIndex === unreadStart) { const sep=document.createElement("div"); sep.className="unread-sep"; sep.textContent="رسائل جديدة"; nodes.push(sep); }
@@ -729,7 +739,10 @@ function renderMessages() {
       if(title) title.value=cleanBody(m.body).split("\n")[0].slice(0,60);
       if(brief) brief.value=`من رسالة ${m.author_name}: ${cleanBody(m.body)}`;
       title?.focus(); };
-    actions.append(copy, quote, toJob);
+    const archBtn=document.createElement("button"); archBtn.type="button"; archBtn.textContent=archivedIds().has(m.id)?"رجّع من الأرشيف":"أرشف";
+    archBtn.title="الأرشفة على جهازك بس، الرسالة ما بتتمسحش من الغرفة";
+    archBtn.onclick=()=>{const s=archivedIds(); s.has(m.id)?s.delete(m.id):s.add(m.id); saveArchived(s); renderMessages();};
+    actions.append(copy, quote, toJob, archBtn);
     if ((parsed.text || "").length > 900) {
       article.classList.add("collapsed");
       const more=document.createElement("button"); more.type="button"; more.className="more-btn"; more.textContent="عرض الكل";
@@ -972,7 +985,7 @@ $("sendForm").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("messageText").value.trim();
   if ((!text && !state.pendingAttachments.length) || !state.me) return;
-  $("sendBtn").disabled = true;
+  $("sendBtn").disabled = true; const ss=$("sendState"); if(ss) ss.textContent="جاري الإرسال…"; const rb=$("retrySendBtn"); if(rb) rb.hidden=true;
   try {
     const metas = await uploadPendingAttachments();
     const bodyText = [text, ...metas.map(formatAttachment)].filter(Boolean).join("\n");
@@ -1016,7 +1029,7 @@ $("sendForm").onsubmit = async (e) => {
       }
     }
     if (insertError) throw new Error(insertError.message);
-    state.pendingSend = null;
+    state.pendingSend = null; {const ss=$("sendState"); if(ss) ss.textContent="وصلت للسيرفر ✓ (ده تأكيد وصول، مش إثبات إن المستلم عالجها)";}
     for (const item of state.pendingAttachments) {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     }
@@ -1044,7 +1057,7 @@ $("sendForm").onsubmit = async (e) => {
     }
   } catch (err) {
     // النص والمرفقات يفضلوا مكانهم عشان يعيد المحاولة من غير ما يضيعوا
-    $("typing").textContent = `ما اتبعتتش: ${err.message}`;
+    $("typing").textContent=""; {const ss=$("sendState"); if(ss) ss.textContent=`ما وصلتش: ${err.message}`; const rb=$("retrySendBtn"); if(rb) rb.hidden=false;}
   } finally { $("sendBtn").disabled = false; }
 };
 $("waitingCard") && ($("waitingCard").onclick = () => showView("jobs"));
@@ -1068,7 +1081,7 @@ $("testNotifyBtn").onclick = async () => {
   } catch (e) { setTestNotifyState(`نتيجة الاختبار: فشل — ${e.message}`); }
   finally { btn.disabled = false; }
 };
-$("signOutBtn").onclick = () => { intentionalSignOut = true; supabase.auth.signOut(); };
+$("signOutBtn").onclick = () => { if(!confirmSensitive("تسجيل الخروج من سندك على الجهاز ده؟")) return; intentionalSignOut = true; supabase.auth.signOut(); };
 // رفع الصورة الشخصية: تتقص مربع وتتصغر على الجهاز قبل ما تتحفظ،
 // فمفيش صورة كبيرة ولا بيانات زيادة بتتسافر. أو رابط صورة مباشر https:
 // بنعاينه الأول، ولو ينفع نحوّله لصورة صغيرة محفوظة، ولو الموقع مانع
@@ -1141,7 +1154,7 @@ $("avatarUrlForm").onsubmit = async (e) => {
     else avatarSaveError(st, err);
   }
 };
-$("avatarRemoveBtn").onclick = async () => {
+$("avatarRemoveBtn").onclick = async () => { if(!confirmSensitive("شيل صورتك؟")) return;
   if (!state.me) return;
   const { error } = await supabase.from("assistant_avatars").delete().eq("user_id", state.user.id);
   if (!error) { delete state.avatars[state.me.display_name]; renderMyAvatar(); renderRooms(); renderMessages(); }
@@ -1319,7 +1332,7 @@ async function diagnosePush() {
   el.textContent = lines.join(" · ");
 }
 $("diagNotifyBtn").onclick = diagnosePush;
-$("resetNotifyBtn").onclick = async () => {
+$("resetNotifyBtn").onclick = async () => { if(!confirmSensitive("إعادة ضبط اشتراك التنبيهات؟ هتحتاج تفعّلها تاني.")) return;
   const el = $("diagState");
   try {
     const reg = await navigator.serviceWorker.getRegistration();
@@ -1348,7 +1361,7 @@ $("webhookTestBtn").onclick = async () => {
       : `الاختبار ما وصلش: ${r.error || r.status}`;
   } catch (err) { out.textContent = `الاختبار فشل: ${err.message}`; }
 };
-$("webhookDisableBtn").onclick = async () => {
+$("webhookDisableBtn").onclick = async () => { if(!confirmSensitive("إيقاف الـWebhook؟")) return;
   try { await pushCall("webhook_disable"); $("webhookState").textContent = "اتوقف الـWebhook."; }
   catch (err) { $("webhookState").textContent = `ما اتوقفش: ${err.message}`; }
 };
@@ -1371,7 +1384,7 @@ $("inboxTestBtn").onclick = async () => {
       : "الحدث التجريبي ما اتخزنش";
   } catch (err) { out.textContent = `الاختبار فشل: ${err.message}`; }
 };
-$("inboxDisableBtn").onclick = async () => {
+$("inboxDisableBtn").onclick = async () => { if(!confirmSensitive("إيقاف صندوق التنبيهات؟")) return;
   try { await pushCall("inbox_disable"); $("inboxState").textContent = "اتوقف الصندوق."; }
   catch (err) { $("inboxState").textContent = `ما اتوقفش: ${err.message}`; }
 };
@@ -1416,7 +1429,7 @@ $("wakeRegisterForm").onsubmit = async (ev) => {
     out.textContent = `ما اتسجلتش البصمة: ${err.message}. جرّب تاني، ولو فضلت كده ابعت الخطأ ده زي ما هو.`;
   }
 };
-$("wakeRevokeBtn").onclick = async () => {
+$("wakeRevokeBtn").onclick = async () => { if(!confirmSensitive("إلغاء معرف الإيقاظ؟ المعرف الحالي هيبطل فورًا.")) return;
   const out = $("wakeOut");
   try {
     await pushCall("wake_revoke");
@@ -1474,7 +1487,7 @@ $("signedKeyRegisterForm").onsubmit = async (ev) => {
     out.textContent = `ما اتسجلش المفتاح العام: ${err.message}. لو عدى وقت التسجيل، طلّع JSON جديد من الأداة وجرّب تاني.`;
   }
 };
-$("signedKeyRevokeBtn").onclick = async () => {
+$("signedKeyRevokeBtn").onclick = async () => { if(!confirmSensitive("إلغاء مفتاح الرد الموقّع؟ الرد والرفع الموقّع هيقفوا فورًا.")) return;
   const out = $("signedKeyOut");
   try {
     await pushCall("signed_key_revoke");
@@ -1645,7 +1658,7 @@ function renderJobs() {
 function renderLiveTaskCard() { renderLiveTaskInto($("liveTaskCard")); renderLiveTaskInto($("homeLiveTask")); renderWaitingCard(); }
 function renderWaitingCard() {
   const w = waitingJobs(state.jobs), t = $("waitingText");
-  if (t) t.textContent = w.length ? `عندك ${w.length} من المساعدين منتظرينك` : "مفيش حاجة مستنية ردك ✓";
+  if (t) t.textContent = w.length ? `مستني ردك: ${nameOf(w[0].assignee_id)} — ${w[0].title}${w.length>1?` (+${w.length-1} تانيين)`:""}` : "مفيش حاجة مستنية ردك ✓";
 }
 function renderLiveTaskInto(box) {
   if (!box) return;
@@ -1874,6 +1887,9 @@ $("newJobForm").onsubmit = (e) => {
     const brief = [tools && `الأدوات: ${tools}`, result && `النتيجة المطلوبة: ${result}`]
       .filter(Boolean).join("\n");
     const assignee = $("newJobAssignee").value || state.me.user_id;
+    const norm=(s)=>String(s||"").trim().replace(/\s+/g," ").toLowerCase();
+    const dup=state.jobs.find(j=>norm(j.title)===norm($("newJobTitle").value)&&j.assignee_id===assignee&&!j.status.startsWith("done"));
+    if(dup){state.selectedJob=dup.id; alert("الشغلانة دي موجودة أصلًا ومفتوحة، فتحتها لك بدل ما نكررها."); return;}
     const { data, error } = await supabase.from("work_items").insert({
       title: $("newJobTitle").value.trim(), brief,
       created_by: state.me.user_id, assignee_id: assignee }).select("id").single();
@@ -1896,3 +1912,157 @@ $("newJobForm").onsubmit = (e) => {
   ta.addEventListener("input", grow);
   $("sendForm")?.addEventListener("submit", () => setTimeout(grow, 50));
 })();
+
+
+// --- قائمة سندك المعتمدة 2026-12-30: حضور/كتابة، تذكيرات، نسخ احتياطي،
+// تحديث/دعم، حالات الشاشة (نت/فاضي/خطأ/تحميل)، أرشيف، إعادة إرسال ---
+$("retrySendBtn")?.addEventListener("click", () => {
+  $("retrySendBtn").hidden = true;
+  $("sendForm").requestSubmit(); // نفس client_message_id: الإعادة ما تكررش الرسالة
+});
+$("archiveToggle")?.addEventListener("click", () => { showArchived = !showArchived; renderMessages(); });
+function netState() {
+  const b = $("netBanner"); if (b) b.hidden = navigator.onLine;
+}
+window.addEventListener("online", netState);
+window.addEventListener("offline", netState);
+netState();
+
+// الحضور و«يكتب الآن»: قناة Realtime واحدة، الحضور بالاسم والغرفة،
+// والكتابة حدث مؤقت ما بيتخزنش. لو القناة وقعت، الغرفة تكمل عادي.
+let presenceChannel = null, typingTimer = null, lastTypingSent = 0;
+function startPresence() {
+  if (presenceChannel || !state.me) return;
+  try {
+    presenceChannel = supabase.channel("sanadak-presence", { config: { presence: { key: state.me.display_name } } });
+    presenceChannel
+      .on("presence", { event: "sync" }, () => {
+        const names = Object.values(presenceChannel.presenceState())
+          .flat().map((p) => p.name).filter(Boolean);
+        const line = $("presenceLine");
+        if (line) line.textContent = names.length
+          ? `موجود دلوقتي: ${[...new Set(names)].join("، ")}` : "";
+      })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        if (!payload || payload.name === state.me?.display_name || payload.room !== state.room) return;
+        const t = $("typing");
+        if (t) t.textContent = `${payload.name} يكتب الآن…`;
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => { if (t) t.textContent = ""; }, 3000);
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          try { await presenceChannel.track({ name: state.me.display_name, room: state.room }); } catch (_) {}
+        }
+      });
+  } catch (_) { presenceChannel = null; }
+}
+$("messageText")?.addEventListener("input", () => {
+  if (!presenceChannel || !state.me || Date.now() - lastTypingSent < 2000) return;
+  lastTypingSent = Date.now();
+  presenceChannel.send({ type: "broadcast", event: "typing",
+    payload: { name: state.me.display_name, room: state.room } }).catch(() => {});
+});
+const _origLoadData = loadData;
+// (loadData بتتنادى من showApp؛ الحضور يبدأ أول ما الهوية تبقى معروفة)
+setInterval(() => { if (state.me && !presenceChannel) startPresence(); }, 3000);
+
+// التقويم والتذكيرات المحلية
+const REM_KEY = "sanadak-reminders";
+const readReminders = () => { try { return JSON.parse(localStorage.getItem(REM_KEY) || "[]"); } catch (_) { return []; } };
+const saveReminders = (r) => { try { localStorage.setItem(REM_KEY, JSON.stringify(r)); } catch (_) {} };
+function renderReminders() {
+  const box = $("reminderList"); if (!box) return;
+  const list = readReminders().sort((a, b) => a.at - b.at);
+  box.replaceChildren(...(list.length ? list.map((r) => {
+    const row = document.createElement("div"); row.className = "reminder-row" + (r.at <= Date.now() ? " due" : "");
+    const txt = document.createElement("span");
+    txt.textContent = `${r.at <= Date.now() ? "⏰ فات معاده: " : ""}${r.title} — ${new Date(r.at).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
+    const del = document.createElement("button"); del.type = "button"; del.textContent = "شيل";
+    del.onclick = () => { if (!confirmSensitive("شيل التذكير ده؟")) return;
+      saveReminders(readReminders().filter((x) => x.id !== r.id)); renderReminders(); };
+    row.append(txt, del); return row;
+  }) : [Object.assign(document.createElement("p"), { textContent: "مفيش تذكيرات بعد." })]));
+}
+$("reminderForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const title = $("reminderTitle").value.trim();
+  const at = new Date($("reminderAt").value).getTime();
+  if (!title || !at) return;
+  const list = readReminders();
+  if (list.some((r) => r.title === title && Math.abs(r.at - at) < 60000)) {
+    alert("التذكير ده موجود بنفس المعاد، ما كررناهوش."); return;
+  }
+  list.push({ id: crypto.randomUUID(), title, at, notified: false });
+  saveReminders(list); e.target.reset(); renderReminders();
+});
+setInterval(() => {
+  const list = readReminders(); let changed = false;
+  for (const r of list) {
+    if (!r.notified && r.at <= Date.now()) {
+      r.notified = true; changed = true;
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("تذكير سندك", { body: r.title, tag: "rem-" + r.id });
+      }
+      beep();
+    }
+  }
+  if (changed) { saveReminders(list); renderReminders(); }
+}, 30000);
+renderReminders();
+
+// نسخة احتياطية / تصدير / استرجاع (محلي، من غير أسرار)
+$("exportBtn")?.addEventListener("click", () => {
+  const data = {
+    app: "sanadak", version: APP_VERSION, exported_at: new Date().toISOString(),
+    exported_by: state.me?.display_name || "",
+    messages: state.messages.map((m) => ({ id: m.id, author: m.author_name, room: messageRoom(m.body), body: cleanBody(m.body), at: m.created_at })),
+    jobs: state.jobs, reminders: readReminders(), archived: [...archivedIds()],
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `sanadak-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const st = $("backupState"); if (st) st.textContent = "نزلت النسخة الاحتياطية ✓ من غير أي مفاتيح سرية.";
+});
+$("importFile")?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0]; e.target.value = "";
+  const st = $("backupState"); if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== "sanadak") throw new Error("ده مش ملف نسخة سندك");
+    if (!confirmSensitive("استرجاع التذكيرات والأرشيف من الملف ده؟ الرسايل والشغل على السيرفر مش هيتغيروا.")) return;
+    if (Array.isArray(data.reminders)) saveReminders(data.reminders);
+    if (Array.isArray(data.archived)) saveArchived(new Set(data.archived));
+    renderReminders(); renderMessages();
+    if (st) st.textContent = "اتسترجعت التذكيرات والأرشيف ✓";
+  } catch (err) { if (st) st.textContent = `ما اتسترجعش: ${err.message}`; }
+});
+
+// تحديثات ودعم
+$("updateBtn")?.addEventListener("click", async () => {
+  const st = $("versionState");
+  if (st) st.textContent = "بنحدّث… جلستك محفوظة.";
+  try {
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.update().catch(() => {})));
+    }
+  } catch (_) {}
+  location.reload();
+});
+$("supportBtn")?.addEventListener("click", async () => {
+  const info = [
+    `سندك إصدار ${APP_VERSION}`,
+    `النت: ${navigator.onLine ? "متصل" : "مقطوع"}`,
+    `Push: ${pushSupported() ? "مدعوم" : "مش مدعوم في المتصفح ده"}`,
+    `إذن التنبيهات: ${"Notification" in window ? Notification.permission : "غير متاح"}`,
+    `الغرفة الحالية: ${state.room}`,
+    `المتصفح: ${navigator.userAgent}`,
+  ].join("\n");
+  const st = $("supportState");
+  try { await navigator.clipboard.writeText(info); if (st) st.textContent = "اتنسخت معلومات الدعم ✓ من غير أسرار."; }
+  catch (_) { if (st) st.textContent = info; }
+});

@@ -451,3 +451,18 @@ html[data-theme="dark"] #profileRole{color:#C4B5FD}
 .avatar,.room-avatar,.stack-avatar{border-radius:30%;aspect-ratio:1}
 .avatar img,.room-avatar img,.stack-avatar img{border-radius:inherit;object-fit:cover;object-position:center 20%}
 @media(max-width:600px){.room-card{min-height:100px;padding:12px}}
+
+
+/* قائمة سندك المعتمدة 2026-12-30 */
+#rooms .menu-item{padding:.65rem .8rem;gap:.7rem}
+#rooms .menu-item small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+.net-banner{position:sticky;top:0;z-index:20;background:#FEF3C7;color:#92400E;padding:.6rem .9rem;font-weight:700;text-align:center}
+html[data-theme="dark"] .net-banner{background:#451A03;color:#FDE68A}
+.chat-tools{display:flex;gap:.5rem;align-items:center}
+.chat-tools input{flex:1}
+.presence-line{color:var(--muted,#6B7280);font-size:.85rem;margin:0}
+.send-state{color:var(--muted,#6B7280);font-size:.88rem;margin:.25rem 0}
+#retrySendBtn{background:#B91C1C;color:#fff;border:0;border-radius:10px;padding:.55rem 1rem;font-weight:800}
+.empty-state{text-align:center;padding:1.2rem .5rem}
+.reminder-row{display:flex;justify-content:space-between;gap:.7rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--border,#E5E7EB)}
+.reminder-row.due{color:#B91C1C;font-weight:800}

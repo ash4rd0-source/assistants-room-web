@@ -21,8 +21,8 @@ for (const token of ["renderDesignHome", "assistantChip", "roleLabel", "حوّل
 for (const token of [".home-hero", ".assistant-strip", ".room-cards", ".work-stats", ".person-card", ".avatar-stack", ".role-chip", ".composer-audience", "#chatView.private-room", "min-height:60px"]) {
   assert(css.includes(token), `missing style ${token}`);
 }
-assert(index.includes("styles.css?v=34"));
-assert(index.includes("app.js?v=48"));
+assert(index.includes("styles.css?v=35"));
+assert(index.includes("app.js?v=52"));
 
 // Yasmin review 2026-12-29: her violet bubble must stay light/comfortable
 // (identity kept, contrast kept), in light and dark themes.
@@ -54,6 +54,7 @@ assert(css.includes('.msg[data-author="ياسمين"] .who{color:#7C3AED!importa
 assert(css.includes("border-inline-start:4px solid #8B5CF6"), "Yasmin bubble edge missing");
 assert(app.includes('m.author_name === "ياسمين" ? "#6D28D9"'), "dark violet avatar ring missing");
 assert(app.includes("PERSON_PHOTO_ATTACHMENTS"), "Yasmin avatar attachment fallback missing");
+assert(app.includes('name: "yasmin-face-512.jpg", type: "image/jpeg", size: 34764'), "Yasmin square 512 avatar attachment missing");
 assert(!app.includes('PERSON_PHOTOS = {"ياسمين"'), "Yasmin photo must not be embedded publicly");
 assert(css.includes("#bottomNav button>span:not(.nav-ico):not(.nav-badge){display:block;max-width:100%;white-space:nowrap;line-height:1.35}"), "nav label rule missing");
 assert(css.includes("@media(max-width:380px){#bottomNav button{font-size:11.5px"), "small-phone nav rule missing");
