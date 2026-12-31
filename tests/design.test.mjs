@@ -21,8 +21,8 @@ for (const token of ["renderDesignHome", "assistantChip", "roleLabel", "حوّل
 for (const token of [".home-hero", ".assistant-strip", ".room-cards", ".work-stats", ".person-card", ".avatar-stack", ".role-chip", ".composer-audience", "#chatView.private-room", "min-height:60px"]) {
   assert(css.includes(token), `missing style ${token}`);
 }
-assert(index.includes("styles.css?v=35"));
-assert(index.includes("app.js?v=52"));
+assert(index.includes("styles.css?v=37"));
+assert(index.includes("app.js?v=54"));
 
 // Yasmin review 2026-12-29: her violet bubble must stay light/comfortable
 // (identity kept, contrast kept), in light and dark themes.

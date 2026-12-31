@@ -4,7 +4,7 @@ import { JOB_STATUSES, STEP_STATUSES, ACCESS_LEVELS, PLAN_CHANGE, sortJobs, wait
 import { displayBody, formatAttachment, formatBytes, parseAttachments, validatePendingFiles } from "./attachments-core.js";
 
 const cfg = window.ROOM_CONFIG;
-const APP_VERSION = 53; // سندك: تحديثات/دعم
+const APP_VERSION = 54; // سندك: تحديثات/دعم
 // الجلسة محفوظة على الجهاز وتتجدد لوحدها: مفتاح تخزين ثابت باسم سندك،
 // تجديد تلقائي، وتجديد عند الرجوع للصفحة/عودة النت قبل ما تنتهي.
 try { // نقل الجلسة القديمة للمفتاح الجديد عشان ما حدش يسجل دخول من الأول
@@ -1932,6 +1932,28 @@ $("retrySendBtn")?.addEventListener("click", () => {
   $("sendForm").requestSubmit(); // نفس client_message_id: الإعادة ما تكررش الرسالة
 });
 $("archiveToggle")?.addEventListener("click", () => { showArchived = !showArchived; renderMessages(); });
+// سندس (Instinct) ما بتردش أوتوماتيك على سندك: الزرار بيجهز الرسالة
+// بضغطة واحدة — اللي مكتوب في مكان الكتابة، ولو فاضي آخر رسايل الغرفة —
+// ويفتح المشاركة عشان أشرف يختار سندس ويبعت، ولو المشاركة مش متاحة ينسخ.
+$("sundusBtn")?.addEventListener("click", async () => {
+  const st = $("sundusState");
+  const typed = $("messageText")?.value.trim() || "";
+  let body = typed;
+  if (!body) {
+    const recent = state.messages.filter((m) => messageRoom(m.body) === state.room).slice(-5);
+    body = recent.map((m) => `${m.author_name}: ${cleanBody(m.body)}`).join("\n");
+  }
+  if (!body) { if (st) st.textContent = "اكتب الرسالة الأول، أو افتح غرفة فيها رسايل."; $("messageText")?.focus(); return; }
+  const text = `يا سندس، دي رسالة من سندك:\n\n${body}\n\nردي عليّا هنا، وأنا هوصل ردك للغرفة.`;
+  try {
+    if (navigator.share) { await navigator.share({ text }); if (st) st.textContent = "اختار سندس وابعت ✓"; return; }
+    throw new Error("no-share");
+  } catch (e) {
+    if (e?.name === "AbortError") return;
+    try { await navigator.clipboard.writeText(text); if (st) st.textContent = "اتنسخت ✓ الصقها عند سندس وابعت."; }
+    catch (_) { if (st) st.textContent = "ما عرفتش أنسخ، انسخ الرسالة يدوي."; }
+  }
+});
 function netState() {
   const b = $("netBanner"); if (b) b.hidden = navigator.onLine;
 }

@@ -36,6 +36,12 @@ assert(index.includes("archiveToggle") && app.includes("sanadak-archived-message
 assert(index.includes("exportBtn") && index.includes("importFile"));
 assert(!app.includes("exported_by: state.me?.display_name || \"\",\n    secret"));
 // 16 updates/support/version
-assert(index.includes("updateBtn") && index.includes("supportBtn") && app.includes("APP_VERSION = 52"));
-assert(index.includes("app.js?v=52") && index.includes("styles.css?v=35"));
+assert(index.includes("updateBtn") && index.includes("supportBtn") && app.includes("APP_VERSION = 54"));
+assert(index.includes("app.js?v=54") && index.includes("styles.css?v=37"));
 console.log("sanadak list tests: all passed");
+
+assert(app.includes("عرض الأقدم") && app.includes("renderMessages.shown"));
+assert(index.includes("newJobPilot") && index.includes("newJobSource"));
+assert(app.includes("تجربة صغيرة الأول"));
+
+assert(index.includes("sundusBtn") && app.includes("جهز لسندس") || index.includes("جهز لسندس"));

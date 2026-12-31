@@ -469,3 +469,5 @@ html[data-theme="dark"] .net-banner{background:#451A03;color:#FDE68A}
 
 .older-btn{display:block;margin:.4rem auto;padding:.45rem 1rem}
 .check-row{display:flex;gap:.5rem;align-items:center}
+
+#sundusBtn{background:var(--lav,#EDE9FE);color:var(--violet,#6D28D9);border:1px solid var(--line,#ddd);border-radius:999px;padding:.5rem 1rem;font-weight:800;margin:6px 4px 0;cursor:pointer}
